@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>破道の九十『黒棺』詠唱ジェネレーター</title>
+
+  <!-- Google Fonts: Noto Serif JP for solemn incantation typography, Inter for subtle UI accents -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Serif+JP:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#08080c',
+            panel: '#111118',
+            panelHover: '#171722',
+            borderSubtle: '#2a2438',
+            reiatsu: '#7c4dff',
+            reiatsuLight: '#b388ff',
+            ink: '#f2eef8',
+            inkMuted: '#9890a8',
+          },
+          fontFamily: {
+            serif: ['"Noto Serif JP"', '"Yu Mincho"', '"Hiragino Mincho ProN"', 'serif'],
+            sans: ['"Inter"', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Base obsidian styling */
+    body {
+      background-color: #08080c;
+      color: #f2eef8;
+      font-family: "Inter", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle ambient background glow */
+    .ambient-bg {
+      background-image:
+        radial-gradient(circle at 18% 15%, rgba(124, 77, 255, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 82% 85%, rgba(179, 136, 255, 0.05) 0%, transparent 45%);
+    }
+
+    /* Preview Stage: Pitch-black box with refined purple spirit-pressure vignette */
+    .kurohitsugi-stage {
+      background-color: #030306;
+      background-image:
+        radial-gradient(ellipse at center, rgba(124, 77, 255, 0.11) 0%, rgba(18, 12, 32, 0.18) 45%, rgba(3, 3, 6, 0.98) 100%);
+      box-shadow:
+        inset 0 0 60px rgba(124, 77, 255, 0.12),
+        0 20px 50px -15px rgba(0, 0, 0, 0.85),
+        0 0 0 1px rgba(124, 77, 255, 0.22);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Delicate inner frame */
+    .kurohitsugi-stage::after {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border: 1px solid rgba(179, 136, 255, 0.14);
+      pointer-events: none;
+      border-radius: 0.5rem;
+    }
+
+    /* Writing Modes */
+    .mode-vertical {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      line-height: 2.15;
+      letter-spacing: 0.14em;
+    }
+
+    .mode-horizontal {
+      writing-mode: horizontal-tb;
+      line-height: 2.1;
+      letter-spacing: 0.08em;
+    }
+
+    /* Spirit-pressure regeneration animation */
+    @keyframes reiatsuPulse {
+      0% {
+        opacity: 0.2;
+        filter: blur(4px);
+        transform: scale(0.985);
+        text-shadow: 0 0 24px rgba(179, 136, 255, 0.7);
+      }
+      100% {
+        opacity: 1;
+        filter: blur(0);
+        transform: scale(1);
+        text-shadow: 0 0 12px rgba(179, 136, 255, 0.18);
+      }
+    }
+
+    .animate-reiatsu {
+      animation: reiatsuPulse 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Subtle highlight for editable slot tokens inside preview */
+    .slot-token {
+      color: #ffffff;
+      text-shadow: 0 0 14px rgba(179, 136, 255, 0.35);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0b10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2a2438;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #463a60;
+    }
+  </style>
+</head>
+<body class="ambient-bg min-h-screen flex flex-col selection:bg-reiatsu/40 selection:text-white">
+
+  <!-- Header -->
+  <header class="w-full border-b border-borderSubtle/70 bg-obsidian/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-2.5 h-8 rounded-full bg-gradient-to-b from-reiatsuLight via-reiatsu to-purple-950 shadow-[0_0_12px_rgba(124,77,255,0.65)]"></div>
+        <div>
+          <h1 class="font-serif text-lg sm:text-xl font-bold tracking-widest text-ink">
+            破道の九十『黒棺』詠唱ジェネレーター
+          </h1>
+          <p class="text-xs text-inkMuted tracking-wider">
+            AI不要・語彙辞書＆部分ロック対応 詠唱構築ツール
+          </p>
+        </div>
+      </div>
+      <div class="text-xs text-inkMuted/80 font-serif tracking-widest hidden sm:block">
+        完全詠唱プロトコル
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- LEFT COLUMN: Live Styled Preview & Export Actions -->
+      <section class="lg:col-span-6 xl:col-span-6 lg:sticky lg:top-24 flex flex-col gap-5">
+        <!-- Preview Header Controls -->
+        <div class="flex items-center justify-between">
+          <span class="text-xs uppercase tracking-widest text-inkMuted font-medium flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-reiatsuLight animate-pulse"></span>
+            詠唱プレビュー
+          </span>
+
+          <!-- Writing Mode Toggle -->
+          <div class="inline-flex rounded-lg bg-panel border border-borderSubtle p-1" role="group" aria-label="組版切り替え">
+            <button
+              id="btnModeVertical"
+              type="button"
+              class="px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 bg-reiatsu/25 text-reiatsuLight border border-reiatsu/40"
+            >
+              縦書き
+            </button>
+            <button
+              id="btnModeHorizontal"
+              type="button"
+              class="px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 text-inkMuted hover:text-ink border border-transparent"
+            >
+              横書き
+            </button>
+          </div>
+        </div>
+
+        <!-- Pitch-Black Framed Stage -->
+        <div
+          id="previewStage"
+          class="kurohitsugi-stage rounded-2xl w-full min-h-[420px] sm:min-h-[480px] p-8 sm:p-12 flex items-center justify-center transition-all duration-300"
+        >
+          <div
+            id="previewTextContainer"
+            class="font-serif text-ink text-base sm:text-lg md:text-[1.15rem] select-text mode-vertical max-w-full overflow-x-auto py-2"
+          >
+            <!-- Dynamically rendered incantation -->
+          </div>
+        </div>
+
+        <!-- Action Buttons Below Preview -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            id="btnCopyText"
+            type="button"
+            class="flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-panel hover:bg-panelHover border border-borderSubtle hover:border-reiatsu/50 text-sm font-medium text-ink transition-all duration-200 active:scale-[0.98]"
+          >
+            <svg class="w-4 h-4 text-reiatsuLight" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            テキストをコピー
+          </button>
+
+          <button
+            id="btnSavePng"
+            type="button"
+            class="flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-panel hover:bg-panelHover border border-borderSubtle hover:border-reiatsu/50 text-sm font-medium text-ink transition-all duration-200 active:scale-[0.98]"
+          >
+            <svg class="w-4 h-4 text-reiatsuLight" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            画像として保存 (PNG)
+          </button>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Theme Packs & Slot Controls -->
+      <section class="lg:col-span-6 xl:col-span-6 flex flex-col gap-6">
+
+        <!-- Theme Selector Panel -->
+        <div class="bg-panel border border-borderSubtle rounded-2xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-3.5">
+            <h2 class="text-xs uppercase tracking-widest text-inkMuted font-semibold">
+              テーマ辞書（ワードパック）
+            </h2>
+            <span id="activeThemeBadge" class="text-xs text-reiatsuLight font-medium">
+              労働・査定
+            </span>
+          </div>
+
+          <div id="themePills" class="flex flex-wrap gap-2">
+            <!-- Theme pills injected by JS -->
+          </div>
+        </div>
+
+        <!-- Primary Spin & Unlock Controls -->
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button
+            id="btnSpinAll"
+            type="button"
+            class="flex-1 flex items-center justify-center gap-2.5 px-6 py-4 rounded-xl bg-gradient-to-r from-reiatsu to-purple-700 hover:from-purple-500 hover:to-reiatsu text-white font-serif font-semibold tracking-wider text-base shadow-[0_0_24px_rgba(124,77,255,0.32)] hover:shadow-[0_0_32px_rgba(124,77,255,0.5)] transition-all duration-200 active:scale-[0.99]"
+          >
+            <span class="text-lg">✦</span>
+            詠唱を紡ぐ（未ロックを再抽選）
+          </button>
+
+          <button
+            id="btnUnlockAll"
+            type="button"
+            class="px-5 py-4 rounded-xl bg-panel hover:bg-panelHover border border-borderSubtle hover:border-inkMuted/40 text-xs sm:text-sm font-medium text-inkMuted hover:text-ink transition-all duration-200 whitespace-nowrap active:scale-[0.98]"
+          >
+            全ロック解除
+          </button>
+        </div>
+
+        <!-- 10 Slots Editor List -->
+        <div class="bg-panel border border-borderSubtle rounded-2xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xs uppercase tracking-widest text-inkMuted font-semibold">
+              詠唱スロット（手動編集・部分ロック）
+            </h2>
+            <span id="lockCountIndicator" class="text-xs text-inkMuted">
+              ロック中: 0 / 10
+            </span>
+          </div>
+
+          <div id="slotsContainer" class="flex flex-col gap-3">
+            <!-- 10 slot rows injected by JS -->
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Toast Notification -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-[#181426] border border-reiatsu/50 text-ink text-sm font-medium shadow-[0_10px_30px_rgba(0,0,0,0.8)] opacity-0 pointer-events-none translate-y-3 transition-all duration-300 flex items-center gap-2"
+  >
+    <span class="w-2 h-2 rounded-full bg-reiatsuLight"></span>
+    <span id="toastMessage">コピーしました</span>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 破道の九十『黒棺』詠唱ジェネレーター
+     * Pure Client-Side Logic (Theme Dictionaries, Slot State, Live Preview, PNG Export)
+     * ============================================================================
+     */
+
+    // 1. Slot Metadata (Labels & Rhythm Hints)
+    const SLOT_META = [
+      { id: 0, num: '①', label: '状態・症状', hint: '2〜4字・名詞' },
+      { id: 1, num: '②', label: '概念・制度', hint: '2〜4字・名詞' },
+      { id: 2, num: '③', label: '奪われるもの', hint: '2〜3字・名詞' },
+      { id: 3, num: '④', label: '敵・現象', hint: '2〜4字・名詞' },
+      { id: 4, num: '⑤', label: '劣化の動作', hint: '2〜3字・サ変名詞' },
+      { id: 5, num: '⑥', label: '脆い対象', hint: '1〜3字・名詞' },
+      { id: 6, num: '⑦', label: '動詞 1', hint: '漢語2字（〜せよ）' },
+      { id: 7, num: '⑧', label: '動詞 2', hint: '漢語2字（〜せよ）' },
+      { id: 8, num: '⑨', label: '突きつけられる現実', hint: '2〜5字・名詞' },
+      { id: 9, num: '⑩', label: '技名', hint: '2〜4字・必殺技名' },
+    ];
+
+    // 2. Theme Word Packs (Rich Japanese Dictionaries)
+    const THEME_PACKS = {
+      work: {
+        name: '労働・査定',
+        words: [
+          // ① 状態・症状
+          ['過労', '残業', '疲弊', '社畜', '薄給', '徒労', '倦怠', '枯渇', '消耗', '慢心'],
+          // ② 概念・制度
+          ['査定', '評価', '昇進', '裁量', '年功', '組織', '雇用', '給与', '賞与', '予算'],
+          // ③ 奪われるもの
+          ['定時', '有給', '休日', '睡眠', '連休', '退勤', '余暇', '私生活', '休息', '帰路'],
+          // ④ 敵・現象
+          ['物価', '増税', '円安', 'インフレ', '課税', '控除', '納期', '会議', '稟議', '赤字'],
+          // ⑤ 劣化の動作
+          ['目減り', '減少', '蒸発', '縮小', '崩壊', '摩耗', '枯渇', '遅延', '停滞', '流出'],
+          // ⑥ 脆い対象
+          ['紙', '通帳', '財布', '手取り', '預金', '賃金', '小銭', '給与明細', '家計', '貯蓄'],
+          // ⑦ 動詞 1 (〜せよ)
+          ['急騰', '倍増', '爆上', '昇給', '改善', '還元', '支給', '確約', '承認', '突破'],
+          // ⑧ 動詞 2 (〜せよ)
+          ['反発', '拒絶', '粉砕', '撤廃', '払拭', '逆転', '対抗', '圧倒', '凌駕', '清算'],
+          // ⑨ 突きつけられる現実
+          ['市場価値', '手取り', '源泉徴収', '限界', '年収', '労働価値', '残業代', '査定額', '退職金', '可処分所得'],
+          // ⑩ 技名
+          ['昇給', '黒字', '給料日', '臨時賞与', '有給消化', '定時退社', '年収倍増', '退職届', '完全週休', '昇格'],
+        ],
+      },
+      engineer: {
+        name: 'エンジニア・障害',
+        words: [
+          ['負債', '障害', '炎上', '遅延', '枯渇', '漏洩', '競合', '死活', '劣化', '腐敗'],
+          ['仕様', '設計', '要件', '見積', '権限', '環境', '構成', '依存', '納期', '運用'],
+          ['安眠', '週末', '定時', '連休', '平穏', '退勤', '休暇', '集中', '検証', '移行'],
+          ['本番', 'バグ', '障害', 'アラート', '負荷', 'レガシー', 'スパゲティ', '仕様変更', '期限', 'メモリ'],
+          ['崩壊', '再発', '増殖', '炎上', '停止', '遅延', '破綻', '肥大', 'クラッシュ', '劣化'],
+          ['コード', '泥', '砂', 'ログ', '基盤', '仮設', 'パッチ', '基盤', '設定', 'コンテナ'],
+          ['結合', '再現', '修復', '反映', '検証', '隔離', '検知', '解析', '刷新', '最適化'],
+          ['強制終了', '切戻し', '破棄', '遮断', 'ロールバック', '再起動', '黙殺', '回避', '鎮火', '駆逐'],
+          ['技術的負債', '単一障害点', '無力', '再現性', '限界', '責任範囲', '本番環境', '権限不足', '保守性', '想定外'],
+          ['緊急パッチ', '本番反映', '強制終了', '障害復旧', '完全移行', '全損回避', '無停止更新', '切り戻し', '鎮火', '黒画面'],
+        ],
+      },
+      diet: {
+        name: 'ダイエット・節制',
+        words: [
+          ['糖質', '脂質', '食欲', '暴食', '怠惰', '誘惑', '空腹', '膨張', '停滞', '過食'],
+          ['節制', '我慢', '計量', '制限', '体重', '代謝', '筋肉', '摂取', '習慣', '規律'],
+          ['継続', '安眠', '節制', '空腹', '自制', '減量', '禁欲', '断食', '運動', '決意'],
+          ['深夜', '間食', '脂質', '炭水化物', '甘味', 'リバウンド', '脂肪', '誘惑', '夜食', '満腹'],
+          ['増加', '蓄積', '停滞', '膨張', '増殖', '定着', '悪化', '弛緩', '崩壊', '反動'],
+          ['脂肪', '肉', '糖', '脂', '体幹', '贅肉', '胃袋', '意思', '数値', '計画'],
+          ['燃焼', '消費', '代謝', '鍛錬', '引き締め', '発汗', '継続', '覚醒', '達成', '節制'],
+          ['抑制', '遮断', '拒絶', '断絶', '排撃', '克服', '粉砕', '封印', '回避', '払拭'],
+          ['基礎代謝', '体脂肪', '摂取量', '現実', '体重計', '限界', '腹囲', '筋肉量', '総カロリー', '己の甘さ'],
+          ['断食', '脂肪燃焼', '糖質制限', '完全節制', '体脂肪減', '基礎代謝', '理想体重', '筋肉覚醒', '減量完了', '黒烏龍'],
+        ],
+      },
+      daily: {
+        name: '家事・日常',
+        words: [
+          ['疲労', '散乱', '放置', '倦怠', '生活感', '雑務', '堆積', '滞留', '湿気', '油汚'],
+          ['家事', '献立', '掃除', '洗濯', '整理', '収納', '日常', '買い出し', '片付け', '段取り'],
+          ['休日', '睡眠', '余暇', '平穏', '休息', '安息', '自由', '午前', '団欒', '気力'],
+          ['埃', '洗い物', '洗濯物', '名もなき家事', '生ゴミ', '雑草', '水垢', 'カビ', '汚れ', '請求書'],
+          ['散乱', '堆積', '増殖', '放置', '蓄積', '発生', '蔓延', '劣化', '腐敗', '停滞'],
+          ['皿', '衣類', '紙袋', '布', '段ボール', 'タッパー', '靴下', 'レシート', '埃', '雑貨'],
+          ['掃除', '洗濯', '整理', '整頓', '乾燥', '除菌', '収納', '浄化', '炊飯', '片付'],
+          ['廃棄', '断捨離', '漂白', '払拭', '一掃', '殲滅', '脱水', '焼却', '駆逐', '粉砕'],
+          ['生活感', '収納力', '限界', '在庫', '賞味期限', '床面積', '家事負担', '現実', '光熱費', '冷蔵庫'],
+          ['大掃除', '食洗機', '全自動', '断捨離', '部屋干し', '完全乾燥', '時短調理', '家事放棄', '床面奪還', '黒ゴミ袋'],
+        ],
+      },
+      yaminabe: {
+        name: '闇鍋（全テーマ混合）',
+        words: null, // Dynamically pulls from all themes
+      },
+    };
+
+    // 3. Application State
+    const state = {
+      activeTheme: 'work',
+      writingMode: 'vertical', // 'vertical' | 'horizontal'
+      slots: ['過労', '査定', '定時', '物価', '目減り', '紙', '急騰', '反発', '市場価値', '昇給'],
+      locked: Array(10).fill(false),
+    };
+
+    // DOM Elements
+    const previewTextContainer = document.getElementById('previewTextContainer');
+    const themePillsContainer = document.getElementById('themePills');
+    const activeThemeBadge = document.getElementById('activeThemeBadge');
+    const slotsContainer = document.getElementById('slotsContainer');
+    const lockCountIndicator = document.getElementById('lockCountIndicator');
+    const btnModeVertical = document.getElementById('btnModeVertical');
+    const btnModeHorizontal = document.getElementById('btnModeHorizontal');
+    const btnSpinAll = document.getElementById('btnSpinAll');
+    const btnUnlockAll = document.getElementById('btnUnlockAll');
+    const btnCopyText = document.getElementById('btnCopyText');
+    const btnSavePng = document.getElementById('btnSavePng');
+    const toastEl = document.getElementById('toast');
+    const toastMessageEl = document.getElementById('toastMessage');
+
+    let toastTimer = null;
+
+    // 4. Helper Functions
+    function showToast(message) {
+      toastMessageEl.textContent = message;
+      toastEl.classList.remove('opacity-0', 'translate-y-3', 'pointer-events-none');
+      toastEl.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add('opacity-0', 'translate-y-3', 'pointer-events-none');
+        toastEl.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function getWordPool(themeKey, slotIndex) {
+      if (themeKey === 'yaminabe') {
+        const combined = [];
+        Object.keys(THEME_PACKS).forEach((key) => {
+          if (key !== 'yaminabe' && THEME_PACKS[key].words) {
+            combined.push(...THEME_PACKS[key].words[slotIndex]);
+          }
+        });
+        return combined;
+      }
+      return THEME_PACKS[themeKey].words[slotIndex];
+    }
+
+    function pickRandomWord(themeKey, slotIndex, currentVal) {
+      const pool = getWordPool(themeKey, slotIndex);
+      if (!pool || pool.length === 0) return currentVal;
+      if (pool.length === 1) return pool[0];
+
+      // Avoid repeating the exact same word when possible
+      let candidate = pool[Math.floor(Math.random() * pool.length)];
+      let attempts = 0;
+      while (candidate === currentVal && attempts < 8) {
+        candidate = pool[Math.floor(Math.random() * pool.length)];
+        attempts++;
+      }
+      return candidate;
+    }
+
+    function getPlainIncantationLines() {
+      const s = state.slots.map((v) => v.trim() || '　');
+      return [
+        `滲み出す${s[0]}の紋章　不遜なる${s[1]}の器`,
+        `湧き上がり・否定し・痺れ・瞬き・${s[2]}を妨げる`,
+        `爬行する${s[3]}の王女　絶えず${s[4]}する${s[5]}の人形`,
+        `${s[6]}せよ　${s[7]}せよ`,
+        `地に満ち　己の${s[8]}を知れ`,
+        ``,
+        `破道の九十『${s[9]}』`,
+      ];
+    }
+
+    // 5. Render Functions
+    function renderPreview(animate = false) {
+      const s = state.slots.map((v) => escapeHtml(v.trim() || '　'));
+      const tok = (val) => `<span class="slot-token">${val}</span>`;
+
+      const html = `
+        <p>滲み出す${tok(s[0])}の紋章　不遜なる${tok(s[1])}の器</p>
+        <p>湧き上がり・否定し・痺れ・瞬き・${tok(s[2])}を妨げる</p>
+        <p>爬行する${tok(s[3])}の王女　絶えず${tok(s[4])}する${tok(s[5])}の人形</p>
+        <p>${tok(s[6])}せよ　${tok(s[7])}せよ</p>
+        <p>地に満ち　己の${tok(s[8])}を知れ</p>
+        <p class="mt-4 sm:mt-6 font-bold text-lg sm:text-xl tracking-widest text-white">破道の九十『${tok(s[9])}』</p>
+      `;
+
+      // Adjust margin for vertical vs horizontal spacing on the final line
+      previewTextContainer.innerHTML = html;
+
+      if (state.writingMode === 'vertical') {
+        previewTextContainer.classList.remove('mode-horizontal');
+        previewTextContainer.classList.add('mode-vertical');
+        const lastP = previewTextContainer.lastElementChild;
+        if (lastP) {
+          lastP.className = 'mr-6 sm:mr-8 font-bold text-lg sm:text-xl tracking-[0.2em] text-white';
+        }
+      } else {
+        previewTextContainer.classList.remove('mode-vertical');
+        previewTextContainer.classList.add('mode-horizontal');
+        const lastP = previewTextContainer.lastElementChild;
+        if (lastP) {
+          lastP.className = 'mt-6 font-bold text-lg sm:text-xl tracking-[0.15em] text-white';
+        }
+      }
+
+      if (animate) {
+        previewTextContainer.classList.remove('animate-reiatsu');
+        // Force reflow to restart animation
+        void previewTextContainer.offsetWidth;
+        previewTextContainer.classList.add('animate-reiatsu');
+      }
+    }
+
+    function renderThemePills() {
+      themePillsContainer.innerHTML = '';
+      Object.entries(THEME_PACKS).forEach(([key, pack]) => {
+        const isActive = state.activeTheme === key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = pack.name;
+        btn.className = isActive
+          ? 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 bg-reiatsu/25 text-reiatsuLight border border-reiatsu/60 shadow-[0_0_12px_rgba(124,77,255,0.2)]'
+          : 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 bg-obsidian/60 text-inkMuted hover:text-ink border border-borderSubtle hover:border-inkMuted/40';
+
+        btn.addEventListener('click', () => {
+          state.activeTheme = key;
+          activeThemeBadge.textContent = pack.name;
+          renderThemePills();
+          spinUnlockedSlots();
+        });
+
+        themePillsContainer.appendChild(btn);
+      });
+    }
+
+    function updateLockCount() {
+      const count = state.locked.filter(Boolean).length;
+      lockCountIndicator.textContent = `ロック中: ${count} / 10`;
+      lockCountIndicator.className = count > 0
+        ? 'text-xs text-reiatsuLight font-medium'
+        : 'text-xs text-inkMuted';
+    }
+
+    function renderSlots() {
+      slotsContainer.innerHTML = '';
+
+      SLOT_META.forEach((meta) => {
+        const idx = meta.id;
+        const isLocked = state.locked[idx];
+
+        const row = document.createElement('div');
+        row.className = `flex flex-col sm:flex-row sm:items-center gap-2.5 p-3 rounded-xl border transition-all duration-200 ${
+          isLocked
+            ? 'bg-reiatsu/10 border-reiatsu/50 shadow-[inset_0_0_12px_rgba(124,77,255,0.08)]'
+            : 'bg-obsidian/50 border-borderSubtle/80 hover:border-borderSubtle'
+        }`;
+
+        // Label & Hint
+        const labelCol = document.createElement('div');
+        labelCol.className = 'flex items-center justify-between sm:w-44 shrink-0';
+        labelCol.innerHTML = `
+          <div class="flex flex-col">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-serif font-bold ${isLocked ? 'text-reiatsuLight' : 'text-inkMuted'}">${meta.num}</span>
+              <span class="text-xs sm:text-sm font-medium text-ink">${meta.label}</span>
+              ${isLocked ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-reiatsu/30 text-reiatsuLight font-medium">LOCK</span>' : ''}
+            </div>
+            <span class="text-[11px] text-inkMuted/75 mt-0.5">${meta.hint}</span>
+          </div>
+        `;
+
+        // Input & Buttons Group
+        const controlCol = document.createElement('div');
+        controlCol.className = 'flex items-center gap-2 flex-1';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = state.slots[idx];
+        input.setAttribute('aria-label', `${meta.num} ${meta.label}`);
+        input.className = 'flex-1 min-w-0 bg-panel border border-borderSubtle focus:border-reiatsuLight focus:outline-none rounded-lg px-3 py-2 text-sm font-serif text-ink placeholder-inkMuted/40 transition-colors';
+        input.addEventListener('input', (e) => {
+          state.slots[idx] = e.target.value;
+          renderPreview(false);
+        });
+
+        // Individual Re-roll Button (🎲)
+        const rerollBtn = document.createElement('button');
+        rerollBtn.type = 'button';
+        rerollBtn.title = 'このスロットのみ再抽選';
+        rerollBtn.setAttribute('aria-label', `${meta.label}を再抽選`);
+        rerollBtn.textContent = '🎲';
+        rerollBtn.className = 'w-10 h-10 shrink-0 flex items-center justify-center rounded-lg bg-panel hover:bg-panelHover border border-borderSubtle hover:border-reiatsu/50 text-base transition-all active:scale-95';
+        rerollBtn.addEventListener('click', () => {
+          state.slots[idx] = pickRandomWord(state.activeTheme, idx, state.slots[idx]);
+          input.value = state.slots[idx];
+          renderPreview(true);
+        });
+
+        // Lock Toggle Button (🔓 / 🔒)
+        const lockBtn = document.createElement('button');
+        lockBtn.type = 'button';
+        lockBtn.title = isLocked ? 'ロック解除' : 'このスロットをロック';
+        lockBtn.setAttribute('aria-label', `${meta.label}のロック切替`);
+        lockBtn.textContent = isLocked ? '🔒' : '🔓';
+        lockBtn.className = isLocked
+          ? 'w-10 h-10 shrink-0 flex items-center justify-center rounded-lg bg-reiatsu/30 border border-reiatsu/60 text-base transition-all active:scale-95'
+          : 'w-10 h-10 shrink-0 flex items-center justify-center rounded-lg bg-panel hover:bg-panelHover border border-borderSubtle hover:border-inkMuted/40 text-base opacity-70 hover:opacity-100 transition-all active:scale-95';
+
+        lockBtn.addEventListener('click', () => {
+          state.locked[idx] = !state.locked[idx];
+          renderSlots();
+          updateLockCount();
+        });
+
+        controlCol.appendChild(input);
+        controlCol.appendChild(rerollBtn);
+        controlCol.appendChild(lockBtn);
+
+        row.appendChild(labelCol);
+        row.appendChild(controlCol);
+        slotsContainer.appendChild(row);
+      });
+
+      updateLockCount();
+    }
+
+    // 6. Core Actions
+    function spinUnlockedSlots() {
+      let changed = false;
+      for (let i = 0; i < 10; i++) {
+        if (!state.locked[i]) {
+          state.slots[i] = pickRandomWord(state.activeTheme, i, state.slots[i]);
+          changed = true;
+        }
+      }
+      if (!changed) {
+        showToast('すべてのスロットがロックされています');
+        return;
+      }
+      renderSlots();
+      renderPreview(true);
+    }
+
+    function unlockAllSlots() {
+      const hadLock = state.locked.some(Boolean);
+      state.locked.fill(false);
+      renderSlots();
+      if (hadLock) {
+        showToast('すべてのロックを解除しました');
+      }
+    }
+
+    function setWritingMode(mode) {
+      state.writingMode = mode;
+      if (mode === 'vertical') {
+        btnModeVertical.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 bg-reiatsu/25 text-reiatsuLight border border-reiatsu/40';
+        btnModeHorizontal.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 text-inkMuted hover:text-ink border border-transparent';
+      } else {
+        btnModeHorizontal.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 bg-reiatsu/25 text-reiatsuLight border border-reiatsu/40';
+        btnModeVertical.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 text-inkMuted hover:text-ink border border-transparent';
+      }
+      renderPreview(true);
+    }
+
+    function copyIncantationText() {
+      const text = getPlainIncantationLines().join('\n');
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast('詠唱テキストをコピーしました');
+      } catch (err) {
+        showToast('コピーに失敗しました');
+      }
+    }
+
+    /**
+     * 7. Offscreen Canvas PNG Export (Supports both Vertical 縦書き and Horizontal 横書き)
+     */
+    async function exportAsPng() {
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const lines = getPlainIncantationLines();
+        const isVertical = state.writingMode === 'vertical';
+
+        // High-resolution dimensions
+        const width = isVertical ? 1080 : 1200;
+        const height = isVertical ? 1350 : 760;
+        canvas.width = width;
+        canvas.height = height;
+
+        // 1. Pitch-black obsidian background + purple spirit-pressure vignette
+        ctx.fillStyle = '#030306';
+        ctx.fillRect(0, 0, width, height);
+
+        const grad = ctx.createRadialGradient(
+          width / 2, height / 2, 40,
+          width / 2, height / 2, Math.max(width, height) * 0.62
+        );
+        grad.addColorStop(0, 'rgba(124, 77, 255, 0.16)');
+        grad.addColorStop(0.55, 'rgba(24, 16, 44, 0.12)');
+        grad.addColorStop(1, 'rgba(3, 3, 6, 0.96)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        // 2. Delicate double border frame
+        ctx.strokeStyle = 'rgba(124, 77, 255, 0.32)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(28, 28, width - 56, height - 56);
+
+        ctx.strokeStyle = 'rgba(179, 136, 255, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(42, 42, width - 84, height - 84);
+
+        // 3. Draw Incantation Text
+        ctx.fillStyle = '#f5f2fa';
+        ctx.shadowColor = 'rgba(179, 136, 255, 0.28)';
+        ctx.shadowBlur = 12;
+
+        if (isVertical) {
+          // Filter out empty separator line and handle extra gap before final title line
+          const bodyLines = lines.slice(0, 5);
+          const titleLine = lines[6];
+          const fontSize = 36;
+          const titleFontSize = 44;
+          const charStep = fontSize * 1.18;
+          const colStep = 86;
+
+          // Center columns horizontally
+          const totalColsWidth = (bodyLines.length - 1) * colStep + 120;
+          const startX = (width + totalColsWidth) / 2;
+          const startY = 125;
+
+          const drawVerticalLine = (text, x, yStart, size, isBold) => {
+            ctx.font = `${isBold ? '700' : '400'} ${size}px "Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const step = size * 1.16;
+            const chars = Array.from(text);
+
+            chars.forEach((ch, i) => {
+              const cy = yStart + i * step;
+              // Rotate brackets and dashes 90deg clockwise for authentic vertical typography
+              if (['『', '』', '「', '」', '（', '）', 'ー', '―'].includes(ch)) {
+                ctx.save();
+                ctx.translate(x, cy);
+                ctx.rotate(Math.PI / 2);
+                ctx.fillText(ch, 0, 0);
+                ctx.restore();
+              } else if (ch === '・') {
+                ctx.fillText('・', x, cy);
+              } else if (ch === '　' || ch === ' ') {
+                // Space
+              } else {
+                ctx.fillText(ch, x, cy);
+              }
+            });
+          };
+
+          bodyLines.forEach((line, idx) => {
+            drawVerticalLine(line, startX - idx * colStep, startY, fontSize, false);
+          });
+
+          // Draw final technique name on the far left column with extra spacing
+          const titleX = startX - (bodyLines.length - 1) * colStep - 125;
+          drawVerticalLine(titleLine, titleX, startY + 20, titleFontSize, true);
+        } else {
+          // Horizontal rendering
+          const fontSize = 32;
+          const titleFontSize = 42;
+          const lineStep = 74;
+          const startY = 165;
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          lines.forEach((line, idx) => {
+            if (!line) return;
+            const isTitle = idx === lines.length - 1;
+            ctx.font = `${isTitle ? '700' : '400'} ${isTitle ? titleFontSize : fontSize}px "Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", serif`;
+            const y = startY + idx * lineStep + (isTitle ? 16 : 0);
+            ctx.fillText(line, width / 2, y);
+          });
+        }
+
+        // 4. Subtle watermark at bottom
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(152, 144, 168, 0.45)';
+        ctx.font = '400 16px "Noto Serif JP", serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('破道の九十『黒棺』詠唱ジェネレーター', width / 2, height - 56);
+
+        // Trigger PNG download
+        const link = document.createElement('a');
+        const safeTitle = (state.slots[9] || '黒棺').replace(/[\\/:*?"<>|]/g, '');
+        link.download = `kurohitsugi_${safeTitle}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+
+        showToast('PNG画像を保存しました');
+      } catch (err) {
+        showToast('画像の生成に失敗しました');
+      }
+    }
+
+    // 8. Event Listeners & Initialization
+    btnModeVertical.addEventListener('click', () => setWritingMode('vertical'));
+    btnModeHorizontal.addEventListener('click', () => setWritingMode('horizontal'));
+    btnSpinAll.addEventListener('click', spinUnlockedSlots);
+    btnUnlockAll.addEventListener('click', unlockAllSlots);
+    btnCopyText.addEventListener('click', copyIncantationText);
+    btnSavePng.addEventListener('click', exportAsPng);
+
+    // Initial Render
+    renderThemePills();
+    renderSlots();
+    renderPreview(true);
+  </script>
+</body>
+</html>
