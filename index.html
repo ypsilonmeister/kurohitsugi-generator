@@ -586,8 +586,14 @@
       renderPreview(true);
     }
 
+    function getCopyHashtags() {
+      const themeName = THEME_PACKS[state.activeTheme].name;
+      const themeTag = '#' + themeName.replace(/[・\s]/g, '').replace(/（.*）/, '');
+      return ['#破道の九十', '#黒棺', '#黒棺詠唱ジェネレーター', themeTag].join(' ');
+    }
+
     function copyIncantationText() {
-      const text = getPlainIncantationLines().join('\n');
+      const text = getPlainIncantationLines().join('\n') + '\n\n' + getCopyHashtags();
       try {
         const textarea = document.createElement('textarea');
         textarea.value = text;
@@ -597,7 +603,7 @@
         textarea.select();
         document.execCommand('copy');
         document.body.removeChild(textarea);
-        showToast('詠唱テキストをコピーしました');
+        showToast('ハッシュタグ付きでコピーしました');
       } catch (err) {
         showToast('コピーに失敗しました');
       }
