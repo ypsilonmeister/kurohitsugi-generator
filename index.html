@@ -252,7 +252,7 @@
               <input id="markovToggle" type="checkbox" checked class="mt-0.5 accent-[#7c4dff]" />
               <span class="text-xs leading-relaxed text-inkMuted">
                 <span class="text-ink font-medium">テーマ・マルコフ（試作）</span>
-                ― 混沌度スライダーで、前の枠のテーマへの留まりやすさを調整できます。OFF で従来の混合に戻ります。
+                ― 混沌度スライダーで、前の枠のテーマへの留まりやすさを調整できます。枠をロックすると、そのテーマが種（アンカー）になって前後の枠が寄ります。⑩をロックするとオチから逆算したような収束になります。OFF で従来の混合に戻ります。
               </span>
             </label>
             <div class="mt-3 pl-6">
@@ -655,8 +655,16 @@
           }
           pushHistory();
           if (state.activeTheme === 'yaminabe') {
-            const prevTheme = idx > 0 ? (state.slotThemes[idx - 1] || inferSlotTheme(idx - 1)) : null;
-            const picked = pickYaminabeWord(idx, prevTheme, state.slots[idx]);
+            // 最も近い確定枠（前後どちらでも）のテーマから連鎖させる
+            let refTheme = null;
+            for (let d = 1; d < 10 && !refTheme; d++) {
+              for (const j of [idx - d, idx + d]) {
+                if (j < 0 || j > 9) continue;
+                const t = state.slotThemes[j] || inferSlotTheme(j);
+                if (t) { refTheme = t; break; }
+              }
+            }
+            const picked = pickYaminabeWord(idx, refTheme, state.slots[idx]);
             state.slots[idx] = picked.word;
             state.slotThemes[idx] = picked.theme;
           } else {
@@ -725,6 +733,49 @@
 
     function spinUnlockedSlots(pushHist = true) {
       if (pushHist && state.locked.some((l) => !l)) pushHistory();
+
+      // ロック・アンカー方式（闇鍋＋マルコフON）:
+      // テーマの分かるロック枠を種（アンカー）として、アンカーから距離順に枠を処理し、
+      // 最も近い確定枠のテーマから連鎖を伸ばす。距離が離れるほど留まる確率は下がる。
+      if (state.activeTheme === 'yaminabe' && state.markov) {
+        const determined = new Map();
+        for (let i = 0; i < 10; i++) {
+          if (!state.locked[i]) continue;
+          const t = state.slotThemes[i] || inferSlotTheme(i);
+          if (t) determined.set(i, t);
+        }
+        const pending = [];
+        for (let i = 0; i < 10; i++) if (!state.locked[i]) pending.push(i);
+        if (determined.size > 0 && pending.length > 0) {
+          const anchors = [...determined.keys()];
+          pending.sort((a, b) => {
+            const da = Math.min(...anchors.map((k) => Math.abs(k - a)));
+            const db = Math.min(...anchors.map((k) => Math.abs(k - b)));
+            return da - db || a - b;
+          });
+          for (const i of pending) {
+            let best = null;
+            for (const [j, t] of determined) {
+              const d = Math.abs(j - i);
+              if (!best || d < best.d || (d === best.d && j < best.j)) best = { theme: t, d, j };
+            }
+            let theme;
+            if (Math.random() < Math.pow(stayProb(), Math.max(1, best.d))) {
+              theme = best.theme;
+            } else {
+              const others = realThemeKeys().filter((k) => k !== best.theme);
+              theme = others[Math.floor(Math.random() * others.length)];
+            }
+            state.slots[i] = pickFromTheme(theme, i, state.slots[i]);
+            state.slotThemes[i] = theme;
+            determined.set(i, theme);
+          }
+          renderSlots();
+          renderPreview(true);
+          return;
+        }
+      }
+
       let changed = false;
       let chainTheme = null; // マルコフ連鎖の現在テーマ（枠順に伝播させる）
       for (let i = 0; i < 10; i++) {
