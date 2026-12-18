@@ -252,9 +252,17 @@
               <input id="markovToggle" type="checkbox" checked class="mt-0.5 accent-[#7c4dff]" />
               <span class="text-xs leading-relaxed text-inkMuted">
                 <span class="text-ink font-medium">テーマ・マルコフ（試作）</span>
-                ― 前の枠のテーマに留まる確率 65%。闇鍋が「一つの世界を進み、たまに跳ぶ」ようになります。OFF で従来の混合に戻ります。
+                ― 混沌度スライダーで、前の枠のテーマへの留まりやすさを調整できます。OFF で従来の混合に戻ります。
               </span>
             </label>
+            <div class="mt-3 pl-6">
+              <div class="flex items-center justify-between text-xs text-inkMuted">
+                <span>詠唱の混沌度 <span id="chaosValue" class="text-ink font-medium">35%</span></span>
+                <span id="chaosStats">同一テーマ維持率 65%</span>
+              </div>
+              <input id="chaosSlider" type="range" min="0" max="100" step="5" value="35" class="w-full accent-[#7c4dff]" />
+              <div class="flex justify-between text-[10px] text-inkMuted"><span>秩序</span><span>混沌</span></div>
+            </div>
           </div>
         </div>
 
@@ -275,6 +283,22 @@
             class="px-5 py-4 rounded-xl bg-panel hover:bg-panelHover border border-borderSubtle hover:border-inkMuted/40 text-xs sm:text-sm font-medium text-inkMuted hover:text-ink transition-all duration-200 whitespace-nowrap active:scale-[0.98]"
           >
             全ロック解除
+          </button>
+
+          <button
+            id="btnUndo"
+            type="button"
+            class="px-5 py-4 rounded-xl bg-panel hover:bg-panelHover border border-borderSubtle hover:border-inkMuted/40 text-xs sm:text-sm font-medium text-inkMuted hover:text-ink transition-all duration-200 whitespace-nowrap active:scale-[0.98]"
+          >
+            ↩ ひとつ戻す
+          </button>
+
+          <button
+            id="btnShare"
+            type="button"
+            class="px-5 py-4 rounded-xl bg-panel hover:bg-panelHover border border-borderSubtle hover:border-inkMuted/40 text-xs sm:text-sm font-medium text-inkMuted hover:text-ink transition-all duration-200 whitespace-nowrap active:scale-[0.98]"
+          >
+            共有URLをコピー
           </button>
         </div>
 
@@ -329,11 +353,12 @@
       locked: Array(10).fill(false),
       // 闇鍋テーマ・マルコフ（試作）: 前の枠のテーマに留まりやすくする
       markov: true,
+      chaos: 35, // 詠唱の混沌度（%）: 同一テーマ維持率は 100 - chaos
       slotThemes: Array(10).fill('work'), // 各スロットの語がどのテーマ由来か（手動編集時は null）
     };
 
-    // 闇鍋マルコフ: 前のテーマに留まる確率
-    const MARKOV_STAY_PROB = 0.65;
+    // 闇鍋マルコフ: 前のテーマに留まる確率（混沌度から算出）
+    const stayProb = () => 1 - state.chaos / 100;
 
     // DOM Elements
     const previewTextContainer = document.getElementById('previewTextContainer');
@@ -349,6 +374,11 @@
     const btnSavePng = document.getElementById('btnSavePng');
     const markovControlsEl = document.getElementById('markovControls');
     const markovToggleEl = document.getElementById('markovToggle');
+    const chaosSliderEl = document.getElementById('chaosSlider');
+    const chaosValueEl = document.getElementById('chaosValue');
+    const chaosStatsEl = document.getElementById('chaosStats');
+    const btnUndo = document.getElementById('btnUndo');
+    const btnShare = document.getElementById('btnShare');
     const themePathEl = document.getElementById('themePath');
     const toastEl = document.getElementById('toast');
     const toastMessageEl = document.getElementById('toastMessage');
@@ -422,12 +452,12 @@
     }
 
     // 闇鍋用: テーマのマルコフ連鎖でテーマを決めてから語を引く。
-    // markov ON のときは前のテーマに MARKOV_STAY_PROB で留まり、残りで他テーマへ移る。
+    // markov ON のときは前のテーマに stayProb() で留まり、残りで他テーマへ移る。
     // markov OFF のときは毎枠ランダムなテーマ（従来の混合と等価）。
     function pickYaminabeWord(slotIndex, prevTheme, currentVal) {
       const keys = realThemeKeys();
       let theme;
-      if (state.markov && prevTheme && keys.includes(prevTheme) && Math.random() < MARKOV_STAY_PROB) {
+      if (state.markov && prevTheme && keys.includes(prevTheme) && Math.random() < stayProb()) {
         theme = prevTheme;
       } else if (state.markov && prevTheme && keys.includes(prevTheme)) {
         const others = keys.filter((k) => k !== prevTheme);
@@ -512,14 +542,25 @@
         return;
       }
       const path = state.slotThemes.map((t) => shortThemeName(t)).join(' → ');
-      themePathEl.textContent = `テーマの流れ: ${path}`;
+      let switches = 0;
+      for (let i = 1; i < 10; i++) {
+        if (state.slotThemes[i] && state.slotThemes[i - 1] && state.slotThemes[i] !== state.slotThemes[i - 1]) switches++;
+      }
+      themePathEl.textContent = `テーマの流れ: ${path}（切替 ${switches} 回）`;
       themePathEl.classList.remove('hidden');
+    }
+
+    function updateChaosLabels() {
+      chaosValueEl.textContent = `${state.chaos}%`;
+      chaosStatsEl.textContent = `同一テーマ維持率 ${100 - state.chaos}%`;
     }
 
     function updateMarkovUI() {
       const isYaminabe = state.activeTheme === 'yaminabe';
       markovControlsEl.classList.toggle('hidden', !isYaminabe);
       markovToggleEl.checked = state.markov;
+      chaosSliderEl.value = state.chaos;
+      updateChaosLabels();
     }
 
     function renderThemePills() {
@@ -534,11 +575,12 @@
           : 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 bg-obsidian/60 text-inkMuted hover:text-ink border border-borderSubtle hover:border-inkMuted/40';
 
         btn.addEventListener('click', () => {
+          pushHistory();
           state.activeTheme = key;
           activeThemeBadge.textContent = pack.name;
           renderThemePills();
           updateMarkovUI();
-          spinUnlockedSlots();
+          spinUnlockedSlots(false);
         });
 
         themePillsContainer.appendChild(btn);
@@ -590,6 +632,7 @@
         input.value = state.slots[idx];
         input.setAttribute('aria-label', `${meta.num} ${meta.label}`);
         input.className = 'flex-1 min-w-0 bg-panel border border-borderSubtle focus:border-reiatsuLight focus:outline-none rounded-lg px-3 py-2 text-sm font-serif text-ink placeholder-inkMuted/40 transition-colors';
+        input.addEventListener('focus', () => pushHistory());
         input.addEventListener('input', (e) => {
           state.slots[idx] = e.target.value;
           state.slotThemes[idx] = null; // 手動編集した語はテーマ由来が不明
@@ -603,7 +646,14 @@
         rerollBtn.setAttribute('aria-label', `${meta.label}を再抽選`);
         rerollBtn.textContent = '🎲';
         rerollBtn.className = 'w-10 h-10 shrink-0 flex items-center justify-center rounded-lg bg-panel hover:bg-panelHover border border-borderSubtle hover:border-reiatsu/50 text-base transition-all active:scale-95';
+        rerollBtn.disabled = isLocked;
+        if (isLocked) rerollBtn.classList.add('opacity-40', 'cursor-not-allowed');
         rerollBtn.addEventListener('click', () => {
+          if (state.locked[idx]) {
+            showToast('ロック中です');
+            return;
+          }
+          pushHistory();
           if (state.activeTheme === 'yaminabe') {
             const prevTheme = idx > 0 ? (state.slotThemes[idx - 1] || inferSlotTheme(idx - 1)) : null;
             const picked = pickYaminabeWord(idx, prevTheme, state.slots[idx]);
@@ -646,7 +696,35 @@
     }
 
     // 6. Core Actions
-    function spinUnlockedSlots() {
+    const historyStack = [];
+    function pushHistory() {
+      historyStack.push(JSON.stringify({
+        theme: state.activeTheme, slots: state.slots, locked: state.locked, slotThemes: state.slotThemes,
+      }));
+      if (historyStack.length > 50) historyStack.shift();
+    }
+
+    function undoLast() {
+      const prev = historyStack.pop();
+      if (!prev) {
+        showToast('これ以上戻れません');
+        return;
+      }
+      const s = JSON.parse(prev);
+      state.activeTheme = s.theme;
+      state.slots = s.slots;
+      state.locked = s.locked;
+      state.slotThemes = s.slotThemes;
+      activeThemeBadge.textContent = THEME_PACKS[state.activeTheme].name;
+      renderThemePills();
+      updateMarkovUI();
+      renderSlots();
+      renderPreview(true);
+      showToast('ひとつ戻しました');
+    }
+
+    function spinUnlockedSlots(pushHist = true) {
+      if (pushHist && state.locked.some((l) => !l)) pushHistory();
       let changed = false;
       let chainTheme = null; // マルコフ連鎖の現在テーマ（枠順に伝播させる）
       for (let i = 0; i < 10; i++) {
@@ -679,6 +757,7 @@
 
     function unlockAllSlots() {
       const hadLock = state.locked.some(Boolean);
+      if (hadLock) pushHistory();
       state.locked.fill(false);
       renderSlots();
       if (hadLock) {
@@ -704,8 +783,13 @@
       return ['#破道の九十', '#黒棺', '#黒棺詠唱ジェネレーター', themeTag].join(' ');
     }
 
-    function copyIncantationText() {
-      const text = getPlainIncantationLines().join('\n') + '\n\n' + getCopyHashtags();
+    async function copyTextToClipboard(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) { /* フォールバックへ */ }
       try {
         const textarea = document.createElement('textarea');
         textarea.value = text;
@@ -713,12 +797,41 @@
         textarea.style.opacity = '0';
         document.body.appendChild(textarea);
         textarea.select();
-        document.execCommand('copy');
+        const ok = document.execCommand('copy');
         document.body.removeChild(textarea);
-        showToast('ハッシュタグ付きでコピーしました');
-      } catch (err) {
-        showToast('コピーに失敗しました');
+        return ok;
+      } catch (e) {
+        return false;
       }
+    }
+
+    async function copyIncantationText() {
+      const text = getPlainIncantationLines().join('\n') + '\n\n' + getCopyHashtags();
+      const ok = await copyTextToClipboard(text);
+      showToast(ok ? 'ハッシュタグ付きでコピーしました' : 'コピーに失敗しました');
+    }
+
+    function buildShareUrl() {
+      const words = state.slots.map((w) => encodeURIComponent(w)).join('|');
+      return `${location.origin}${location.pathname}#t=${state.activeTheme}&w=${words}`;
+    }
+
+    async function shareUrl() {
+      const ok = await copyTextToClipboard(buildShareUrl());
+      showToast(ok ? '共有URLをコピーしました' : 'コピーに失敗しました');
+    }
+
+    function applySharedState() {
+      const m = location.hash.match(/#t=([a-z]+)&w=(.+)$/);
+      if (!m || !THEME_PACKS[m[1]]) return;
+      const words = m[2].split('|').map((w) => {
+        try { return decodeURIComponent(w); } catch (e) { return ''; }
+      });
+      if (words.length !== 10 || words.some((w) => !w)) return;
+      state.activeTheme = m[1];
+      state.slots = words;
+      state.slotThemes = words.map((_, i) => (state.activeTheme === 'yaminabe' ? inferSlotTheme(i) : state.activeTheme));
+      activeThemeBadge.textContent = THEME_PACKS[state.activeTheme].name;
     }
 
     /**
@@ -773,8 +886,13 @@
           // Filter out empty separator line and handle extra gap before final title line
           const bodyLines = lines.slice(0, 5);
           const titleLine = lines[6];
-          const fontSize = 36;
-          const titleFontSize = 44;
+          // 文字数に応じて自動縮小し、枠からはみ出さないようにする
+          const maxBodyChars = Math.max(...bodyLines.map((l) => Array.from(l).length));
+          const titleChars = Array.from(titleLine).length;
+          const availH = height - 70 - 125;
+          const fitScale = Math.min(1, availH / (maxBodyChars * 36 * 1.16), availH / (titleChars * 44 * 1.16));
+          const fontSize = Math.floor(36 * fitScale);
+          const titleFontSize = Math.floor(44 * fitScale);
           const charStep = fontSize * 1.18;
           const colStep = 86;
 
@@ -819,8 +937,21 @@
           drawVerticalLine(titleLine, titleX, startY + 20, titleFontSize, true);
         } else {
           // Horizontal rendering
-          const fontSize = 32;
-          const titleFontSize = 42;
+          let fontSize = 32;
+          let titleFontSize = 42;
+          // 実測幅が枠を超える場合はフォントを縮小する
+          let maxW = 0;
+          lines.forEach((line, idx) => {
+            if (!line) return;
+            const isTitle = idx === lines.length - 1;
+            ctx.font = `${isTitle ? '700' : '400'} ${isTitle ? titleFontSize : fontSize}px "Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", serif`;
+            maxW = Math.max(maxW, ctx.measureText(line).width);
+          });
+          if (maxW > width - 140) {
+            const sc = (width - 140) / maxW;
+            fontSize = Math.floor(fontSize * sc);
+            titleFontSize = Math.floor(titleFontSize * sc);
+          }
           const lineStep = 74;
           const startY = 165;
 
@@ -863,6 +994,12 @@
     btnUnlockAll.addEventListener('click', unlockAllSlots);
     btnCopyText.addEventListener('click', copyIncantationText);
     btnSavePng.addEventListener('click', exportAsPng);
+    btnUndo.addEventListener('click', undoLast);
+    btnShare.addEventListener('click', shareUrl);
+    chaosSliderEl.addEventListener('input', (e) => {
+      state.chaos = Number(e.target.value);
+      updateChaosLabels();
+    });
     markovToggleEl.addEventListener('change', (e) => {
       state.markov = e.target.checked;
       showToast(state.markov ? 'テーマ・マルコフ ON（留まりやすくなります）' : 'テーマ・マルコフ OFF（従来の混合）');
@@ -870,6 +1007,7 @@
     });
 
     // Initial Render
+    applySharedState();
     renderThemePills();
     updateMarkovUI();
     renderSlots();
