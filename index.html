@@ -541,7 +541,7 @@
         themePathEl.classList.add('hidden');
         return;
       }
-      const path = state.slotThemes.map((t) => shortThemeName(t)).join(' → ');
+      const path = state.slotThemes.map((t, i) => shortThemeName(t || inferSlotTheme(i))).join(' → ');
       let switches = 0;
       for (let i = 1; i < 10; i++) {
         if (state.slotThemes[i] && state.slotThemes[i - 1] && state.slotThemes[i] !== state.slotThemes[i - 1]) switches++;
@@ -742,7 +742,10 @@
         for (let i = 0; i < 10; i++) {
           if (!state.locked[i]) continue;
           const t = state.slotThemes[i] || inferSlotTheme(i);
-          if (t) determined.set(i, t);
+          if (t) {
+            determined.set(i, t);
+            state.slotThemes[i] = t;
+          }
         }
         const pending = [];
         for (let i = 0; i < 10; i++) if (!state.locked[i]) pending.push(i);
