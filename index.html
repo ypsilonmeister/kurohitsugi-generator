@@ -334,7 +334,7 @@
   </div>
 
   <!-- 語彙を更新したら data.js のクエリ版数を上げること（ブラウザキャッシュ対策） -->
-  <script src="data.js?v=6"></script>
+  <script src="data.js?v=8"></script>
   <script>
     /**
      * ============================================================================
@@ -420,41 +420,37 @@
       return THEME_PACKS[themeKey].words[slotIndex];
     }
 
-    function pickRandomWord(themeKey, slotIndex, currentVal) {
-      const pool = getWordPool(themeKey, slotIndex);
+    // usedWords に含まれる語を避けて引く（同一詠唱内での語の重複回避。v7から移植）
+    function pickFromPool(pool, currentVal, usedWords = null) {
       if (!pool || pool.length === 0) return currentVal;
-      if (pool.length === 1) return pool[0];
-
-      // Avoid repeating the exact same word when possible
-      let candidate = pool[Math.floor(Math.random() * pool.length)];
+      const unused = usedWords ? pool.filter((w) => !usedWords.has(w)) : pool;
+      const effective = unused.length > 0 ? unused : pool;
+      if (effective.length === 1) return effective[0];
+      let candidate = effective[Math.floor(Math.random() * effective.length)];
       let attempts = 0;
       while (candidate === currentVal && attempts < 8) {
-        candidate = pool[Math.floor(Math.random() * pool.length)];
+        candidate = effective[Math.floor(Math.random() * effective.length)];
         attempts++;
       }
       return candidate;
+    }
+
+    function pickRandomWord(themeKey, slotIndex, currentVal, usedWords = null) {
+      return pickFromPool(getWordPool(themeKey, slotIndex), currentVal, usedWords);
     }
 
     function realThemeKeys() {
       return Object.keys(THEME_PACKS).filter((k) => k !== 'yaminabe' && THEME_PACKS[k].words);
     }
 
-    function pickFromTheme(themeKey, slotIndex, currentVal) {
-      const pool = THEME_PACKS[themeKey].words[slotIndex];
-      if (!pool || pool.length === 0) return currentVal;
-      let candidate = pool[Math.floor(Math.random() * pool.length)];
-      let attempts = 0;
-      while (candidate === currentVal && attempts < 8) {
-        candidate = pool[Math.floor(Math.random() * pool.length)];
-        attempts++;
-      }
-      return candidate;
+    function pickFromTheme(themeKey, slotIndex, currentVal, usedWords = null) {
+      return pickFromPool(THEME_PACKS[themeKey].words[slotIndex], currentVal, usedWords);
     }
 
     // 闇鍋用: テーマのマルコフ連鎖でテーマを決めてから語を引く。
     // markov ON のときは前のテーマに stayProb() で留まり、残りで他テーマへ移る。
     // markov OFF のときは毎枠ランダムなテーマ（従来の混合と等価）。
-    function pickYaminabeWord(slotIndex, prevTheme, currentVal) {
+    function pickYaminabeWord(slotIndex, prevTheme, currentVal, usedWords = null) {
       const keys = realThemeKeys();
       let theme;
       if (state.markov && prevTheme && keys.includes(prevTheme) && Math.random() < stayProb()) {
@@ -465,7 +461,7 @@
       } else {
         theme = keys[Math.floor(Math.random() * keys.length)];
       }
-      return { word: pickFromTheme(theme, slotIndex, currentVal), theme };
+      return { word: pickFromTheme(theme, slotIndex, currentVal, usedWords), theme };
     }
 
     // ロック中などでテーマ記録がない枠について、現在の語からテーマを推定する
@@ -654,6 +650,7 @@
             return;
           }
           pushHistory();
+          const usedWords = new Set(state.slots.filter((_, i) => i !== idx));
           if (state.activeTheme === 'yaminabe') {
             // 最も近い確定枠（前後どちらでも）のテーマから連鎖させる
             let refTheme = null;
@@ -664,11 +661,11 @@
                 if (t) { refTheme = t; break; }
               }
             }
-            const picked = pickYaminabeWord(idx, refTheme, state.slots[idx]);
+            const picked = pickYaminabeWord(idx, refTheme, state.slots[idx], usedWords);
             state.slots[idx] = picked.word;
             state.slotThemes[idx] = picked.theme;
           } else {
-            state.slots[idx] = pickRandomWord(state.activeTheme, idx, state.slots[idx]);
+            state.slots[idx] = pickRandomWord(state.activeTheme, idx, state.slots[idx], usedWords);
             state.slotThemes[idx] = state.activeTheme;
           }
           input.value = state.slots[idx];
@@ -756,6 +753,8 @@
             const db = Math.min(...anchors.map((k) => Math.abs(k - b)));
             return da - db || a - b;
           });
+          const usedWords = new Set();
+          for (let i = 0; i < 10; i++) if (state.locked[i]) usedWords.add(state.slots[i]);
           for (const i of pending) {
             let best = null;
             for (const [j, t] of determined) {
@@ -769,9 +768,10 @@
               const others = realThemeKeys().filter((k) => k !== best.theme);
               theme = others[Math.floor(Math.random() * others.length)];
             }
-            state.slots[i] = pickFromTheme(theme, i, state.slots[i]);
+            state.slots[i] = pickFromTheme(theme, i, state.slots[i], usedWords);
             state.slotThemes[i] = theme;
             determined.set(i, theme);
+            usedWords.add(state.slots[i]);
           }
           renderSlots();
           renderPreview(true);
@@ -781,6 +781,8 @@
 
       let changed = false;
       let chainTheme = null; // マルコフ連鎖の現在テーマ（枠順に伝播させる）
+      const usedWords = new Set();
+      for (let i = 0; i < 10; i++) if (state.locked[i]) usedWords.add(state.slots[i]);
       for (let i = 0; i < 10; i++) {
         if (state.locked[i]) {
           // ロック枠は語を変えないが、連鎖の状態だけはそのテーマへ合わせる
@@ -790,15 +792,16 @@
           continue;
         }
         if (state.activeTheme === 'yaminabe') {
-          const picked = pickYaminabeWord(i, chainTheme, state.slots[i]);
+          const picked = pickYaminabeWord(i, chainTheme, state.slots[i], usedWords);
           state.slots[i] = picked.word;
           state.slotThemes[i] = picked.theme;
           chainTheme = picked.theme;
         } else {
-          state.slots[i] = pickRandomWord(state.activeTheme, i, state.slots[i]);
+          state.slots[i] = pickRandomWord(state.activeTheme, i, state.slots[i], usedWords);
           state.slotThemes[i] = state.activeTheme;
           chainTheme = state.activeTheme;
         }
+        usedWords.add(state.slots[i]);
         changed = true;
       }
       if (!changed) {
