@@ -1006,6 +1006,14 @@
       spinUnlockedSlots();
     });
 
+    window.addEventListener('hashchange', () => {
+      applySharedState();
+      renderThemePills();
+      updateMarkovUI();
+      renderSlots();
+      renderPreview(true);
+    });
+
     // Initial Render
     applySharedState();
     renderThemePills();
