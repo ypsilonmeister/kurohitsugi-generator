@@ -199,6 +199,9 @@
           </div>
         </div>
 
+        <!-- Yaminabe theme flow (Markov chain trace) -->
+        <p id="themePath" class="hidden text-[11px] leading-relaxed text-inkMuted/80 tracking-wider px-1"></p>
+
         <!-- Action Buttons Below Preview -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
@@ -241,6 +244,17 @@
 
           <div id="themePills" class="flex flex-wrap gap-2">
             <!-- Theme pills injected by JS -->
+          </div>
+
+          <!-- Yaminabe Markov toggle (trial) -->
+          <div id="markovControls" class="hidden mt-4 pt-4 border-t border-borderSubtle/70">
+            <label class="flex items-start gap-2.5 cursor-pointer select-none">
+              <input id="markovToggle" type="checkbox" checked class="mt-0.5 accent-[#7c4dff]" />
+              <span class="text-xs leading-relaxed text-inkMuted">
+                <span class="text-ink font-medium">テーマ・マルコフ（試作）</span>
+                ― 前の枠のテーマに留まる確率 65%。闇鍋が「一つの世界を進み、たまに跳ぶ」ようになります。OFF で従来の混合に戻ります。
+              </span>
+            </label>
           </div>
         </div>
 
@@ -313,7 +327,13 @@
       writingMode: 'vertical', // 'vertical' | 'horizontal'
       slots: ['過労', '査定', '定時', '物価', '目減り', '紙', '急騰', '反発', '市場価値', '昇給'],
       locked: Array(10).fill(false),
+      // 闇鍋テーマ・マルコフ（試作）: 前の枠のテーマに留まりやすくする
+      markov: true,
+      slotThemes: Array(10).fill('work'), // 各スロットの語がどのテーマ由来か（手動編集時は null）
     };
+
+    // 闇鍋マルコフ: 前のテーマに留まる確率
+    const MARKOV_STAY_PROB = 0.65;
 
     // DOM Elements
     const previewTextContainer = document.getElementById('previewTextContainer');
@@ -327,6 +347,9 @@
     const btnUnlockAll = document.getElementById('btnUnlockAll');
     const btnCopyText = document.getElementById('btnCopyText');
     const btnSavePng = document.getElementById('btnSavePng');
+    const markovControlsEl = document.getElementById('markovControls');
+    const markovToggleEl = document.getElementById('markovToggle');
+    const themePathEl = document.getElementById('themePath');
     const toastEl = document.getElementById('toast');
     const toastMessageEl = document.getElementById('toastMessage');
 
@@ -382,6 +405,46 @@
       return candidate;
     }
 
+    function realThemeKeys() {
+      return Object.keys(THEME_PACKS).filter((k) => k !== 'yaminabe' && THEME_PACKS[k].words);
+    }
+
+    function pickFromTheme(themeKey, slotIndex, currentVal) {
+      const pool = THEME_PACKS[themeKey].words[slotIndex];
+      if (!pool || pool.length === 0) return currentVal;
+      let candidate = pool[Math.floor(Math.random() * pool.length)];
+      let attempts = 0;
+      while (candidate === currentVal && attempts < 8) {
+        candidate = pool[Math.floor(Math.random() * pool.length)];
+        attempts++;
+      }
+      return candidate;
+    }
+
+    // 闇鍋用: テーマのマルコフ連鎖でテーマを決めてから語を引く。
+    // markov ON のときは前のテーマに MARKOV_STAY_PROB で留まり、残りで他テーマへ移る。
+    // markov OFF のときは毎枠ランダムなテーマ（従来の混合と等価）。
+    function pickYaminabeWord(slotIndex, prevTheme, currentVal) {
+      const keys = realThemeKeys();
+      let theme;
+      if (state.markov && prevTheme && keys.includes(prevTheme) && Math.random() < MARKOV_STAY_PROB) {
+        theme = prevTheme;
+      } else if (state.markov && prevTheme && keys.includes(prevTheme)) {
+        const others = keys.filter((k) => k !== prevTheme);
+        theme = others[Math.floor(Math.random() * others.length)];
+      } else {
+        theme = keys[Math.floor(Math.random() * keys.length)];
+      }
+      return { word: pickFromTheme(theme, slotIndex, currentVal), theme };
+    }
+
+    // ロック中などでテーマ記録がない枠について、現在の語からテーマを推定する
+    function inferSlotTheme(slotIndex) {
+      const val = state.slots[slotIndex];
+      const hits = realThemeKeys().filter((k) => THEME_PACKS[k].words[slotIndex].includes(val));
+      return hits.length === 1 ? hits[0] : null;
+    }
+
     function getPlainIncantationLines() {
       const s = state.slots.map((v) => v.trim() || '　');
       return [
@@ -428,12 +491,35 @@
         }
       }
 
+      renderThemePath();
+
       if (animate) {
         previewTextContainer.classList.remove('animate-reiatsu');
         // Force reflow to restart animation
         void previewTextContainer.offsetWidth;
         previewTextContainer.classList.add('animate-reiatsu');
       }
+    }
+
+    function shortThemeName(key) {
+      if (!key) return '？';
+      return THEME_PACKS[key].name.replace(/（.*）/, '');
+    }
+
+    function renderThemePath() {
+      if (state.activeTheme !== 'yaminabe') {
+        themePathEl.classList.add('hidden');
+        return;
+      }
+      const path = state.slotThemes.map((t) => shortThemeName(t)).join(' → ');
+      themePathEl.textContent = `テーマの流れ: ${path}`;
+      themePathEl.classList.remove('hidden');
+    }
+
+    function updateMarkovUI() {
+      const isYaminabe = state.activeTheme === 'yaminabe';
+      markovControlsEl.classList.toggle('hidden', !isYaminabe);
+      markovToggleEl.checked = state.markov;
     }
 
     function renderThemePills() {
@@ -451,6 +537,7 @@
           state.activeTheme = key;
           activeThemeBadge.textContent = pack.name;
           renderThemePills();
+          updateMarkovUI();
           spinUnlockedSlots();
         });
 
@@ -505,6 +592,7 @@
         input.className = 'flex-1 min-w-0 bg-panel border border-borderSubtle focus:border-reiatsuLight focus:outline-none rounded-lg px-3 py-2 text-sm font-serif text-ink placeholder-inkMuted/40 transition-colors';
         input.addEventListener('input', (e) => {
           state.slots[idx] = e.target.value;
+          state.slotThemes[idx] = null; // 手動編集した語はテーマ由来が不明
           renderPreview(false);
         });
 
@@ -516,7 +604,15 @@
         rerollBtn.textContent = '🎲';
         rerollBtn.className = 'w-10 h-10 shrink-0 flex items-center justify-center rounded-lg bg-panel hover:bg-panelHover border border-borderSubtle hover:border-reiatsu/50 text-base transition-all active:scale-95';
         rerollBtn.addEventListener('click', () => {
-          state.slots[idx] = pickRandomWord(state.activeTheme, idx, state.slots[idx]);
+          if (state.activeTheme === 'yaminabe') {
+            const prevTheme = idx > 0 ? (state.slotThemes[idx - 1] || inferSlotTheme(idx - 1)) : null;
+            const picked = pickYaminabeWord(idx, prevTheme, state.slots[idx]);
+            state.slots[idx] = picked.word;
+            state.slotThemes[idx] = picked.theme;
+          } else {
+            state.slots[idx] = pickRandomWord(state.activeTheme, idx, state.slots[idx]);
+            state.slotThemes[idx] = state.activeTheme;
+          }
           input.value = state.slots[idx];
           renderPreview(true);
         });
@@ -552,11 +648,26 @@
     // 6. Core Actions
     function spinUnlockedSlots() {
       let changed = false;
+      let chainTheme = null; // マルコフ連鎖の現在テーマ（枠順に伝播させる）
       for (let i = 0; i < 10; i++) {
-        if (!state.locked[i]) {
-          state.slots[i] = pickRandomWord(state.activeTheme, i, state.slots[i]);
-          changed = true;
+        if (state.locked[i]) {
+          // ロック枠は語を変えないが、連鎖の状態だけはそのテーマへ合わせる
+          if (state.activeTheme === 'yaminabe') {
+            chainTheme = state.slotThemes[i] || inferSlotTheme(i) || chainTheme;
+          }
+          continue;
         }
+        if (state.activeTheme === 'yaminabe') {
+          const picked = pickYaminabeWord(i, chainTheme, state.slots[i]);
+          state.slots[i] = picked.word;
+          state.slotThemes[i] = picked.theme;
+          chainTheme = picked.theme;
+        } else {
+          state.slots[i] = pickRandomWord(state.activeTheme, i, state.slots[i]);
+          state.slotThemes[i] = state.activeTheme;
+          chainTheme = state.activeTheme;
+        }
+        changed = true;
       }
       if (!changed) {
         showToast('すべてのスロットがロックされています');
@@ -752,9 +863,15 @@
     btnUnlockAll.addEventListener('click', unlockAllSlots);
     btnCopyText.addEventListener('click', copyIncantationText);
     btnSavePng.addEventListener('click', exportAsPng);
+    markovToggleEl.addEventListener('change', (e) => {
+      state.markov = e.target.checked;
+      showToast(state.markov ? 'テーマ・マルコフ ON（留まりやすくなります）' : 'テーマ・マルコフ OFF（従来の混合）');
+      spinUnlockedSlots();
+    });
 
     // Initial Render
     renderThemePills();
+    updateMarkovUI();
     renderSlots();
     renderPreview(true);
   </script>
