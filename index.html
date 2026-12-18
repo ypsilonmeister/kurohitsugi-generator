@@ -883,8 +883,10 @@
     function applySharedState() {
       const m = location.hash.match(/#t=([a-z]+)&w=(.+)$/);
       if (!m || !THEME_PACKS[m[1]]) return;
-      const words = m[2].split('|').map((w) => {
-        try { return decodeURIComponent(w); } catch (e) { return ''; }
+      // 区切りは '|' でも '%7C' でも受け付ける（ブラウザや経由先で再エンコードされるため）。
+      // 語も、デコードできない場合は生の文字列をそのまま使う。
+      const words = m[2].split(/%7C|\|/i).map((w) => {
+        try { return decodeURIComponent(w); } catch (e) { return w; }
       });
       if (words.length !== 10 || words.some((w) => !w)) return;
       state.activeTheme = m[1];
