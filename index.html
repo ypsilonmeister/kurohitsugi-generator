@@ -199,6 +199,16 @@
           </div>
         </div>
 
+        <!-- Mobile-only spin: 詠唱ボタンと表示を近づける（スマホでは右カラムのボタンが遠いため） -->
+        <button
+          id="btnSpinMobile"
+          type="button"
+          class="lg:hidden w-full flex items-center justify-center gap-2.5 px-6 py-4 rounded-xl bg-gradient-to-r from-reiatsu to-purple-700 text-white font-medium shadow-[0_8px_24px_rgba(124,77,255,0.35)] transition-all active:scale-[0.99]"
+        >
+          <span class="text-lg">✦</span>
+          詠唱を紡ぐ（未ロックを再抽選）
+        </button>
+
         <!-- Yaminabe theme flow (Markov chain trace) -->
         <p id="themePath" class="hidden text-[11px] leading-relaxed text-inkMuted/80 tracking-wider px-1"></p>
 
@@ -839,6 +849,7 @@
     btnModeVertical.addEventListener('click', () => setWritingMode('vertical'));
     btnModeHorizontal.addEventListener('click', () => setWritingMode('horizontal'));
     btnSpinAll.addEventListener('click', spinUnlockedSlots);
+    document.getElementById('btnSpinMobile').addEventListener('click', spinUnlockedSlots);
     btnUnlockAll.addEventListener('click', unlockAllSlots);
     btnCopyText.addEventListener('click', copyIncantationText);
     btnSavePng.addEventListener('click', exportAsPng);
