@@ -337,30 +337,26 @@
 
   <!-- 語彙を更新したら data.js のクエリ版数を上げること（ブラウザキャッシュ対策） -->
   <script src="data.js?v=8"></script>
+  <script src="chant-engine/engine.js?v=1"></script>
+  <script src="chant-engine/adapters/kurohitsugi.js?v=1"></script>
   <script>
     /**
      * ============================================================================
      * 破道の九十『黒棺』詠唱ジェネレーター
-     * Pure Client-Side Logic (Theme Dictionaries, Slot State, Live Preview, PNG Export)
+     * 状態管理・抽選は chant-engine（submodule）に委譲し、このファイルは画面描画と
+     * PNG書き出し・共有URL（従来形式）の変換だけを持つ。
      * ============================================================================
      */
 
-    // 1-2. Slot metadata & theme packs are loaded from data.js (SLOT_META, THEME_PACKS)
+    // Engine（data.js の SLOT_META / THEME_PACKS をアダプタで変換）
+    const engineConfig = KurohitsugiAdapter.kurohitsugiConfig(THEME_PACKS, SLOT_META, {});
+    const engine = ChantEngine.createChantEngine(engineConfig);
+    let writingMode = 'vertical'; // 'vertical' | 'horizontal'（表示だけの状態なので作品側に置く）
 
-    // 3. Application State
-    const state = {
-      activeTheme: 'work',
-      writingMode: 'vertical', // 'vertical' | 'horizontal'
-      slots: ['過労', '査定', '定時', '物価', '目減り', '紙', '急騰', '反発', '市場価値', '昇給'],
-      locked: Array(10).fill(false),
-      // 闇鍋テーマ・マルコフ（試作）: 前の枠のテーマに留まりやすくする
-      markov: true,
-      chaos: 35, // 詠唱の混沌度（%）: 同一テーマ維持率は 100 - chaos
-      slotThemes: Array(10).fill('work'), // 各スロットの語がどのテーマ由来か（手動編集時は null）
-    };
-
-    // 闇鍋マルコフ: 前のテーマに留まる確率（混沌度から算出）
-    const stayProb = () => 1 - state.chaos / 100;
+    const words = () => engine.slotValues();
+    const locks = () => engine.getState().locks;
+    const packId = () => engine.getState().packId;
+    const origins = () => words().map((_, i) => engine.originOf(i));
 
     // DOM Elements
     const previewTextContainer = document.getElementById('previewTextContainer');
@@ -387,7 +383,7 @@
 
     let toastTimer = null;
 
-    // 4. Helper Functions
+    // Helper Functions
     function showToast(message) {
       toastMessageEl.textContent = message;
       toastEl.classList.remove('opacity-0', 'translate-y-3', 'pointer-events-none');
@@ -409,86 +405,13 @@
         .replace(/'/g, '&#039;');
     }
 
-    function getWordPool(themeKey, slotIndex) {
-      if (themeKey === 'yaminabe') {
-        const combined = [];
-        Object.keys(THEME_PACKS).forEach((key) => {
-          if (key !== 'yaminabe' && THEME_PACKS[key].words) {
-            combined.push(...THEME_PACKS[key].words[slotIndex]);
-          }
-        });
-        return combined;
-      }
-      return THEME_PACKS[themeKey].words[slotIndex];
-    }
-
-    // usedWords に含まれる語を避けて引く（同一詠唱内での語の重複回避。v7から移植）
-    function pickFromPool(pool, currentVal, usedWords = null) {
-      if (!pool || pool.length === 0) return currentVal;
-      const unused = usedWords ? pool.filter((w) => !usedWords.has(w)) : pool;
-      const effective = unused.length > 0 ? unused : pool;
-      if (effective.length === 1) return effective[0];
-      let candidate = effective[Math.floor(Math.random() * effective.length)];
-      let attempts = 0;
-      while (candidate === currentVal && attempts < 8) {
-        candidate = effective[Math.floor(Math.random() * effective.length)];
-        attempts++;
-      }
-      return candidate;
-    }
-
-    function pickRandomWord(themeKey, slotIndex, currentVal, usedWords = null) {
-      return pickFromPool(getWordPool(themeKey, slotIndex), currentVal, usedWords);
-    }
-
-    function realThemeKeys() {
-      return Object.keys(THEME_PACKS).filter((k) => k !== 'yaminabe' && THEME_PACKS[k].words);
-    }
-
-    function pickFromTheme(themeKey, slotIndex, currentVal, usedWords = null) {
-      return pickFromPool(THEME_PACKS[themeKey].words[slotIndex], currentVal, usedWords);
-    }
-
-    // 闇鍋用: テーマのマルコフ連鎖でテーマを決めてから語を引く。
-    // markov ON のときは前のテーマに stayProb() で留まり、残りで他テーマへ移る。
-    // markov OFF のときは毎枠ランダムなテーマ（従来の混合と等価）。
-    function pickYaminabeWord(slotIndex, prevTheme, currentVal, usedWords = null) {
-      const keys = realThemeKeys();
-      let theme;
-      if (state.markov && prevTheme && keys.includes(prevTheme) && Math.random() < stayProb()) {
-        theme = prevTheme;
-      } else if (state.markov && prevTheme && keys.includes(prevTheme)) {
-        const others = keys.filter((k) => k !== prevTheme);
-        theme = others[Math.floor(Math.random() * others.length)];
-      } else {
-        theme = keys[Math.floor(Math.random() * keys.length)];
-      }
-      return { word: pickFromTheme(theme, slotIndex, currentVal, usedWords), theme };
-    }
-
-    // ロック中などでテーマ記録がない枠について、現在の語からテーマを推定する
-    function inferSlotTheme(slotIndex) {
-      const val = state.slots[slotIndex];
-      const hits = realThemeKeys().filter((k) => THEME_PACKS[k].words[slotIndex].includes(val));
-      return hits.length === 1 ? hits[0] : null;
-    }
-
     function getPlainIncantationLines() {
-      const s = state.slots.map((v) => v.trim() || '　');
-      return [
-        `滲み出す${s[0]}の紋章　不遜なる${s[1]}の器`,
-        `湧き上がり・否定し・痺れ・瞬き・${s[2]}を妨げる`,
-        `爬行する${s[3]}の王女　絶えず${s[4]}する${s[5]}の人形`,
-        `${s[6]}せよ　${s[7]}せよ`,
-        `地に満ち　己の${s[8]}を知れ`,
-        ``,
-        `破道の九十『${s[9]}』`,
-      ];
+      return engine.getLines();
     }
 
-    // 5. Render Functions
+    // Render Functions
     function renderPreview(animate = false) {
-      const s = state.slots.map((v) => escapeHtml(v.trim() || '　'));
+      const s = words().map((v) => escapeHtml(String(v).trim() || '　'));
       const tok = (val) => `<span class="slot-token">${val}</span>`;
 
       const html = `
@@ -500,10 +423,9 @@
         <p class="mt-4 sm:mt-6 font-bold text-lg sm:text-xl tracking-widest text-white">破道の九十『${tok(s[9])}』</p>
       `;
 
-      // Adjust margin for vertical vs horizontal spacing on the final line
       previewTextContainer.innerHTML = html;
 
-      if (state.writingMode === 'vertical') {
+      if (writingMode === 'vertical') {
         previewTextContainer.classList.remove('mode-horizontal');
         previewTextContainer.classList.add('mode-vertical');
         const lastP = previewTextContainer.lastElementChild;
@@ -523,7 +445,6 @@
 
       if (animate) {
         previewTextContainer.classList.remove('animate-reiatsu');
-        // Force reflow to restart animation
         void previewTextContainer.offsetWidth;
         previewTextContainer.classList.add('animate-reiatsu');
       }
@@ -535,36 +456,37 @@
     }
 
     function renderThemePath() {
-      if (state.activeTheme !== 'yaminabe') {
+      if (packId() !== 'yaminabe') {
         themePathEl.classList.add('hidden');
         return;
       }
-      const path = state.slotThemes.map((t, i) => shortThemeName(t || inferSlotTheme(i))).join(' → ');
+      const o = origins();
+      const path = o.map((t) => shortThemeName(t)).join(' → ');
       let switches = 0;
       for (let i = 1; i < 10; i++) {
-        if (state.slotThemes[i] && state.slotThemes[i - 1] && state.slotThemes[i] !== state.slotThemes[i - 1]) switches++;
+        if (o[i] && o[i - 1] && o[i] !== o[i - 1]) switches++;
       }
       themePathEl.textContent = `テーマの流れ: ${path}（切替 ${switches} 回）`;
       themePathEl.classList.remove('hidden');
     }
 
     function updateChaosLabels() {
-      chaosValueEl.textContent = `${state.chaos}%`;
-      chaosStatsEl.textContent = `同一テーマ維持率 ${100 - state.chaos}%`;
+      chaosValueEl.textContent = `${engineConfig.chaos}%`;
+      chaosStatsEl.textContent = `同一テーマ維持率 ${100 - engineConfig.chaos}%`;
     }
 
     function updateMarkovUI() {
-      const isYaminabe = state.activeTheme === 'yaminabe';
+      const isYaminabe = packId() === 'yaminabe';
       markovControlsEl.classList.toggle('hidden', !isYaminabe);
-      markovToggleEl.checked = state.markov;
-      chaosSliderEl.value = state.chaos;
+      markovToggleEl.checked = engineConfig.markov;
+      chaosSliderEl.value = engineConfig.chaos;
       updateChaosLabels();
     }
 
     function renderThemePills() {
       themePillsContainer.innerHTML = '';
       Object.entries(THEME_PACKS).forEach(([key, pack]) => {
-        const isActive = state.activeTheme === key;
+        const isActive = packId() === key;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = pack.name;
@@ -573,12 +495,12 @@
           : 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 bg-obsidian/60 text-inkMuted hover:text-ink border border-borderSubtle hover:border-inkMuted/40';
 
         btn.addEventListener('click', () => {
-          pushHistory();
-          state.activeTheme = key;
+          engine.setPack(key); // 固定枠は保ち、未固定枠を引き直す（エンジンの reroll 方式）
           activeThemeBadge.textContent = pack.name;
           renderThemePills();
           updateMarkovUI();
-          spinUnlockedSlots(false);
+          renderSlots();
+          renderPreview(true);
         });
 
         themePillsContainer.appendChild(btn);
@@ -586,7 +508,7 @@
     }
 
     function updateLockCount() {
-      const count = state.locked.filter(Boolean).length;
+      const count = locks().filter(Boolean).length;
       lockCountIndicator.textContent = `ロック中: ${count} / 10`;
       lockCountIndicator.className = count > 0
         ? 'text-xs text-reiatsuLight font-medium'
@@ -595,10 +517,12 @@
 
     function renderSlots() {
       slotsContainer.innerHTML = '';
+      const current = words();
+      const lk = locks();
 
       SLOT_META.forEach((meta) => {
         const idx = meta.id;
-        const isLocked = state.locked[idx];
+        const isLocked = lk[idx];
 
         const row = document.createElement('div');
         row.className = `flex flex-col sm:flex-row sm:items-center gap-2.5 p-3 rounded-xl border transition-all duration-200 ${
@@ -607,7 +531,6 @@
             : 'bg-obsidian/50 border-borderSubtle/80 hover:border-borderSubtle'
         }`;
 
-        // Label & Hint
         const labelCol = document.createElement('div');
         labelCol.className = 'flex items-center justify-between sm:w-44 shrink-0';
         labelCol.innerHTML = `
@@ -621,23 +544,20 @@
           </div>
         `;
 
-        // Input & Buttons Group
         const controlCol = document.createElement('div');
         controlCol.className = 'flex items-center gap-2 flex-1';
 
         const input = document.createElement('input');
         input.type = 'text';
-        input.value = state.slots[idx];
+        input.value = current[idx];
         input.setAttribute('aria-label', `${meta.num} ${meta.label}`);
         input.className = 'flex-1 min-w-0 bg-panel border border-borderSubtle focus:border-reiatsuLight focus:outline-none rounded-lg px-3 py-2 text-sm font-serif text-ink placeholder-inkMuted/40 transition-colors';
-        input.addEventListener('focus', () => pushHistory());
+        input.addEventListener('focus', () => engine.pushHistory());
         input.addEventListener('input', (e) => {
-          state.slots[idx] = e.target.value;
-          state.slotThemes[idx] = null; // 手動編集した語はテーマ由来が不明
+          engine.setOverride(idx, e.target.value); // 手動編集は固定にしない（従来挙動）
           renderPreview(false);
         });
 
-        // Individual Re-roll Button (🎲)
         const rerollBtn = document.createElement('button');
         rerollBtn.type = 'button';
         rerollBtn.title = 'このスロットのみ再抽選';
@@ -647,34 +567,15 @@
         rerollBtn.disabled = isLocked;
         if (isLocked) rerollBtn.classList.add('opacity-40', 'cursor-not-allowed');
         rerollBtn.addEventListener('click', () => {
-          if (state.locked[idx]) {
+          if (locks()[idx]) {
             showToast('ロック中です');
             return;
           }
-          pushHistory();
-          const usedWords = new Set(state.slots.filter((_, i) => i !== idx));
-          if (state.activeTheme === 'yaminabe') {
-            // 最も近い確定枠（前後どちらでも）のテーマから連鎖させる
-            let refTheme = null;
-            for (let d = 1; d < 10 && !refTheme; d++) {
-              for (const j of [idx - d, idx + d]) {
-                if (j < 0 || j > 9) continue;
-                const t = state.slotThemes[j] || inferSlotTheme(j);
-                if (t) { refTheme = t; break; }
-              }
-            }
-            const picked = pickYaminabeWord(idx, refTheme, state.slots[idx], usedWords);
-            state.slots[idx] = picked.word;
-            state.slotThemes[idx] = picked.theme;
-          } else {
-            state.slots[idx] = pickRandomWord(state.activeTheme, idx, state.slots[idx], usedWords);
-            state.slotThemes[idx] = state.activeTheme;
-          }
-          input.value = state.slots[idx];
+          engine.rollUnit(idx);
+          input.value = words()[idx];
           renderPreview(true);
         });
 
-        // Lock Toggle Button (🔓 / 🔒)
         const lockBtn = document.createElement('button');
         lockBtn.type = 'button';
         lockBtn.title = isLocked ? 'ロック解除' : 'このスロットをロック';
@@ -685,7 +586,7 @@
           : 'w-10 h-10 shrink-0 flex items-center justify-center rounded-lg bg-panel hover:bg-panelHover border border-borderSubtle hover:border-inkMuted/40 text-base opacity-70 hover:opacity-100 transition-all active:scale-95';
 
         lockBtn.addEventListener('click', () => {
-          state.locked[idx] = !state.locked[idx];
+          engine.setLock(idx, !locks()[idx]);
           renderSlots();
           updateLockCount();
         });
@@ -702,111 +603,9 @@
       updateLockCount();
     }
 
-    // 6. Core Actions
-    const historyStack = [];
-    function pushHistory() {
-      historyStack.push(JSON.stringify({
-        theme: state.activeTheme, slots: state.slots, locked: state.locked, slotThemes: state.slotThemes,
-      }));
-      if (historyStack.length > 50) historyStack.shift();
-    }
-
-    function undoLast() {
-      const prev = historyStack.pop();
-      if (!prev) {
-        showToast('これ以上戻れません');
-        return;
-      }
-      const s = JSON.parse(prev);
-      state.activeTheme = s.theme;
-      state.slots = s.slots;
-      state.locked = s.locked;
-      state.slotThemes = s.slotThemes;
-      activeThemeBadge.textContent = THEME_PACKS[state.activeTheme].name;
-      renderThemePills();
-      updateMarkovUI();
-      renderSlots();
-      renderPreview(true);
-      showToast('ひとつ戻しました');
-    }
-
-    function spinUnlockedSlots(pushHist = true) {
-      if (pushHist && state.locked.some((l) => !l)) pushHistory();
-
-      // ロック・アンカー方式（闇鍋＋マルコフON）:
-      // テーマの分かるロック枠を種（アンカー）として、アンカーから距離順に枠を処理し、
-      // 最も近い確定枠のテーマから連鎖を伸ばす。距離が離れるほど留まる確率は下がる。
-      if (state.activeTheme === 'yaminabe' && state.markov) {
-        const determined = new Map();
-        for (let i = 0; i < 10; i++) {
-          if (!state.locked[i]) continue;
-          const t = state.slotThemes[i] || inferSlotTheme(i);
-          if (t) {
-            determined.set(i, t);
-            state.slotThemes[i] = t;
-          }
-        }
-        const pending = [];
-        for (let i = 0; i < 10; i++) if (!state.locked[i]) pending.push(i);
-        if (determined.size > 0 && pending.length > 0) {
-          const anchors = [...determined.keys()];
-          pending.sort((a, b) => {
-            const da = Math.min(...anchors.map((k) => Math.abs(k - a)));
-            const db = Math.min(...anchors.map((k) => Math.abs(k - b)));
-            return da - db || a - b;
-          });
-          const usedWords = new Set();
-          for (let i = 0; i < 10; i++) if (state.locked[i]) usedWords.add(state.slots[i]);
-          for (const i of pending) {
-            let best = null;
-            for (const [j, t] of determined) {
-              const d = Math.abs(j - i);
-              if (!best || d < best.d || (d === best.d && j < best.j)) best = { theme: t, d, j };
-            }
-            let theme;
-            if (Math.random() < Math.pow(stayProb(), Math.max(1, best.d))) {
-              theme = best.theme;
-            } else {
-              const others = realThemeKeys().filter((k) => k !== best.theme);
-              theme = others[Math.floor(Math.random() * others.length)];
-            }
-            state.slots[i] = pickFromTheme(theme, i, state.slots[i], usedWords);
-            state.slotThemes[i] = theme;
-            determined.set(i, theme);
-            usedWords.add(state.slots[i]);
-          }
-          renderSlots();
-          renderPreview(true);
-          return;
-        }
-      }
-
-      let changed = false;
-      let chainTheme = null; // マルコフ連鎖の現在テーマ（枠順に伝播させる）
-      const usedWords = new Set();
-      for (let i = 0; i < 10; i++) if (state.locked[i]) usedWords.add(state.slots[i]);
-      for (let i = 0; i < 10; i++) {
-        if (state.locked[i]) {
-          // ロック枠は語を変えないが、連鎖の状態だけはそのテーマへ合わせる
-          if (state.activeTheme === 'yaminabe') {
-            chainTheme = state.slotThemes[i] || inferSlotTheme(i) || chainTheme;
-          }
-          continue;
-        }
-        if (state.activeTheme === 'yaminabe') {
-          const picked = pickYaminabeWord(i, chainTheme, state.slots[i], usedWords);
-          state.slots[i] = picked.word;
-          state.slotThemes[i] = picked.theme;
-          chainTheme = picked.theme;
-        } else {
-          state.slots[i] = pickRandomWord(state.activeTheme, i, state.slots[i], usedWords);
-          state.slotThemes[i] = state.activeTheme;
-          chainTheme = state.activeTheme;
-        }
-        usedWords.add(state.slots[i]);
-        changed = true;
-      }
-      if (!changed) {
+    // Core Actions
+    function spinUnlockedSlots() {
+      if (!engine.rollAll()) {
         showToast('すべてのスロットがロックされています');
         return;
       }
@@ -815,17 +614,29 @@
     }
 
     function unlockAllSlots() {
-      const hadLock = state.locked.some(Boolean);
-      if (hadLock) pushHistory();
-      state.locked.fill(false);
+      const hadLock = locks().some(Boolean);
+      engine.unlockAll();
       renderSlots();
       if (hadLock) {
         showToast('すべてのロックを解除しました');
       }
     }
 
+    function undoLast() {
+      if (!engine.undo()) {
+        showToast('これ以上戻れません');
+        return;
+      }
+      activeThemeBadge.textContent = THEME_PACKS[packId()].name;
+      renderThemePills();
+      updateMarkovUI();
+      renderSlots();
+      renderPreview(true);
+      showToast('ひとつ戻しました');
+    }
+
     function setWritingMode(mode) {
-      state.writingMode = mode;
+      writingMode = mode;
       if (mode === 'vertical') {
         btnModeVertical.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 bg-reiatsu/25 text-reiatsuLight border border-reiatsu/40';
         btnModeHorizontal.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 text-inkMuted hover:text-ink border border-transparent';
@@ -834,12 +645,6 @@
         btnModeVertical.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 text-inkMuted hover:text-ink border border-transparent';
       }
       renderPreview(true);
-    }
-
-    function getCopyHashtags() {
-      const themeName = THEME_PACKS[state.activeTheme].name;
-      const themeTag = '#' + themeName.replace(/[・\s]/g, '').replace(/（.*）/, '');
-      return ['#破道の九十', '#黒棺', '#黒棺詠唱ジェネレーター', themeTag].join(' ');
     }
 
     async function copyTextToClipboard(text) {
@@ -865,14 +670,14 @@
     }
 
     async function copyIncantationText() {
-      const text = getPlainIncantationLines().join('\n') + '\n\n' + getCopyHashtags();
-      const ok = await copyTextToClipboard(text);
+      const ok = await copyTextToClipboard(engine.getCopyText());
       showToast(ok ? 'ハッシュタグ付きでコピーしました' : 'コピーに失敗しました');
     }
 
+    // 共有URLは従来形式（#t=テーマ&w=語|語|…）を維持する
     function buildShareUrl() {
-      const words = state.slots.map((w) => encodeURIComponent(w)).join('|');
-      return `${location.origin}${location.pathname}#t=${state.activeTheme}&w=${words}`;
+      const w = words().map((x) => encodeURIComponent(x)).join('|');
+      return `${location.origin}${location.pathname}#t=${packId()}&w=${w}`;
     }
 
     async function shareUrl() {
@@ -883,20 +688,16 @@
     function applySharedState() {
       const m = location.hash.match(/#t=([a-z]+)&w=(.+)$/);
       if (!m || !THEME_PACKS[m[1]]) return;
-      // 区切りは '|' でも '%7C' でも受け付ける（ブラウザや経由先で再エンコードされるため）。
-      // 語も、デコードできない場合は生の文字列をそのまま使う。
-      const words = m[2].split(/%7C|\|/i).map((w) => {
-        try { return decodeURIComponent(w); } catch (e) { return w; }
+      const w = m[2].split(/%7C|\|/i).map((x) => {
+        try { return decodeURIComponent(x); } catch (e) { return x; }
       });
-      if (words.length !== 10 || words.some((w) => !w)) return;
-      state.activeTheme = m[1];
-      state.slots = words;
-      state.slotThemes = words.map((_, i) => (state.activeTheme === 'yaminabe' ? inferSlotTheme(i) : state.activeTheme));
-      activeThemeBadge.textContent = THEME_PACKS[state.activeTheme].name;
+      if (w.length !== 10 || w.some((x) => !x)) return;
+      engine.setSlotValues(m[1], w);
+      activeThemeBadge.textContent = THEME_PACKS[m[1]].name;
     }
 
     /**
-     * 7. Offscreen Canvas PNG Export (Supports both Vertical 縦書き and Horizontal 横書き)
+     * Offscreen Canvas PNG Export (Supports both Vertical 縦書き and Horizontal 横書き)
      */
     async function exportAsPng() {
       try {
@@ -907,15 +708,13 @@
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         const lines = getPlainIncantationLines();
-        const isVertical = state.writingMode === 'vertical';
+        const isVertical = writingMode === 'vertical';
 
-        // High-resolution dimensions
         const width = isVertical ? 1080 : 1200;
         const height = isVertical ? 1350 : 760;
         canvas.width = width;
         canvas.height = height;
 
-        // 1. Pitch-black obsidian background + purple spirit-pressure vignette
         ctx.fillStyle = '#030306';
         ctx.fillRect(0, 0, width, height);
 
@@ -929,7 +728,6 @@
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, width, height);
 
-        // 2. Delicate double border frame
         ctx.strokeStyle = 'rgba(124, 77, 255, 0.32)';
         ctx.lineWidth = 2;
         ctx.strokeRect(28, 28, width - 56, height - 56);
@@ -938,26 +736,21 @@
         ctx.lineWidth = 1;
         ctx.strokeRect(42, 42, width - 84, height - 84);
 
-        // 3. Draw Incantation Text
         ctx.fillStyle = '#f5f2fa';
         ctx.shadowColor = 'rgba(179, 136, 255, 0.28)';
         ctx.shadowBlur = 12;
 
         if (isVertical) {
-          // Filter out empty separator line and handle extra gap before final title line
           const bodyLines = lines.slice(0, 5);
           const titleLine = lines[6];
-          // 文字数に応じて自動縮小し、枠からはみ出さないようにする
           const maxBodyChars = Math.max(...bodyLines.map((l) => Array.from(l).length));
           const titleChars = Array.from(titleLine).length;
           const availH = height - 70 - 125;
           const fitScale = Math.min(1, availH / (maxBodyChars * 36 * 1.16), availH / (titleChars * 44 * 1.16));
           const fontSize = Math.floor(36 * fitScale);
           const titleFontSize = Math.floor(44 * fitScale);
-          const charStep = fontSize * 1.18;
           const colStep = 86;
 
-          // Center columns horizontally
           const totalColsWidth = (bodyLines.length - 1) * colStep + 120;
           const startX = (width + totalColsWidth) / 2;
           const startY = 125;
@@ -972,7 +765,6 @@
 
             chars.forEach((ch, i) => {
               const cy = yStart + i * step;
-              // Rotate brackets and dashes 90deg clockwise for authentic vertical typography
               if (['『', '』', '「', '」', '（', '）', 'ー', '―'].includes(ch)) {
                 ctx.save();
                 ctx.translate(x, cy);
@@ -993,14 +785,11 @@
             drawVerticalLine(line, startX - idx * colStep, startY, fontSize, false);
           });
 
-          // Draw final technique name on the far left column with extra spacing
           const titleX = startX - (bodyLines.length - 1) * colStep - 125;
           drawVerticalLine(titleLine, titleX, startY + 20, titleFontSize, true);
         } else {
-          // Horizontal rendering
           let fontSize = 32;
           let titleFontSize = 42;
-          // 実測幅が枠を超える場合はフォントを縮小する
           let maxW = 0;
           lines.forEach((line, idx) => {
             if (!line) return;
@@ -1028,16 +817,14 @@
           });
         }
 
-        // 4. Subtle watermark at bottom
         ctx.shadowBlur = 0;
         ctx.fillStyle = 'rgba(152, 144, 168, 0.45)';
         ctx.font = '400 16px "Noto Serif JP", serif';
         ctx.textAlign = 'center';
         ctx.fillText('破道の九十『黒棺』詠唱ジェネレーター', width / 2, height - 56);
 
-        // Trigger PNG download
         const link = document.createElement('a');
-        const safeTitle = (state.slots[9] || '黒棺').replace(/[\\/:*?"<>|]/g, '');
+        const safeTitle = (words()[9] || '黒棺').replace(/[\\/:*?"<>|]/g, '');
         link.download = `kurohitsugi_${safeTitle}.png`;
         link.href = canvas.toDataURL('image/png');
         link.click();
@@ -1048,7 +835,7 @@
       }
     }
 
-    // 8. Event Listeners & Initialization
+    // Event Listeners & Initialization
     btnModeVertical.addEventListener('click', () => setWritingMode('vertical'));
     btnModeHorizontal.addEventListener('click', () => setWritingMode('horizontal'));
     btnSpinAll.addEventListener('click', spinUnlockedSlots);
@@ -1058,12 +845,12 @@
     btnUndo.addEventListener('click', undoLast);
     btnShare.addEventListener('click', shareUrl);
     chaosSliderEl.addEventListener('input', (e) => {
-      state.chaos = Number(e.target.value);
+      engine.setOption('chaos', Number(e.target.value));
       updateChaosLabels();
     });
     markovToggleEl.addEventListener('change', (e) => {
-      state.markov = e.target.checked;
-      showToast(state.markov ? 'テーマ・マルコフ ON（留まりやすくなります）' : 'テーマ・マルコフ OFF（従来の混合）');
+      engine.setOption('markov', e.target.checked);
+      showToast(e.target.checked ? 'テーマ・マルコフ ON（留まりやすくなります）' : 'テーマ・マルコフ OFF（従来の混合）');
       spinUnlockedSlots();
     });
 

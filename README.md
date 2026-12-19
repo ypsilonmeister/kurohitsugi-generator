@@ -16,6 +16,7 @@ GitHub Pages で公開しています。ブラウザで開くだけで動きま�
 
 - `index.html` — 本体（画面・CSS・生成ロジック）
 - `data.js` — 語彙データ（スロット定義とテーマ別ワードパック）
+- `chant-engine/` — 詠唱ジェネレーター共有コア（git submodule: [chant-engine](https://github.com/ypsilonmeister/chant-engine)）。状態管理・抽選・固定／再抽選・編集・Undo はこちらが担い、`index.html` は画面と文型・PNG・共有URLの変換だけを持つ
 - `tools/validate-data.js` — 語彙データの検証（全テーマ10スロット×20語・枠内重複なし）
 
 ## 語彙データについて
