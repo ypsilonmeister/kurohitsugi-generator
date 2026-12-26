@@ -5,37 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>破道の九十『黒棺』詠唱ジェネレーター</title>
 
-  <!-- Google Fonts: Noto Serif JP for solemn incantation typography, Inter for subtle UI accents -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Serif+JP:wght@400;600;700&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            obsidian: '#08080c',
-            panel: '#111118',
-            panelHover: '#171722',
-            borderSubtle: '#2a2438',
-            reiatsu: '#7c4dff',
-            reiatsuLight: '#b388ff',
-            ink: '#f2eef8',
-            inkMuted: '#9890a8',
-          },
-          fontFamily: {
-            serif: ['"Noto Serif JP"', '"Yu Mincho"', '"Hiragino Mincho ProN"', 'serif'],
-            sans: ['"Inter"', 'system-ui', 'sans-serif'],
-          },
-        },
-      },
-    };
-  </script>
-
+  <!-- CSS is shipped locally: the same UI works on Pages and offline via file://. -->
+  <link rel="stylesheet" href="ui.css?v=1">
   <style>
     /* Base obsidian styling */
     body {
@@ -110,10 +81,35 @@
     }
 
     /* Subtle highlight for editable slot tokens inside preview */
+    /* Words remain part of the Japanese line, not horizontal badges in vertical text. */
     .slot-token {
-      color: #ffffff;
-      text-shadow: 0 0 14px rgba(179, 136, 255, 0.35);
+      all: unset; display: inline; writing-mode: inherit; text-orientation: inherit;
+      color: #f1d9ff; text-decoration: underline dotted #a990bf;
+      text-decoration-thickness: 1px; text-underline-offset: .2em; cursor: pointer;
     }
+    .slot-token[data-locked="true"] { text-decoration: underline double #d3a2f1; }
+    .slot-token:focus-visible, .slot-token:hover { color: white; outline: 2px solid #cf9fff; outline-offset: 2px; }
+    .stage-tip { font-size: .7rem; letter-spacing: .02em; line-height: 1.5; color: #bcb0ca; }
+    .word-dialog {
+      box-sizing: border-box; width: min(26rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem);
+      margin: auto; padding: 1.15rem 1.25rem; border: 1px solid #806398; border-radius: 1rem;
+      background: #191420; color: #f8f4fb; box-shadow: 0 16px 64px #000a;
+    }
+    .word-dialog::backdrop { background: #07050abe; }
+    .word-dialog header, .word-dialog .quick-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+    .word-dialog .quick-kicker { font: 600 .68rem/1.5 system-ui; letter-spacing: .16em; color: #ccacdf; }
+    .word-dialog h2 { font-family: "Yu Mincho", "Hiragino Mincho ProN", serif; font-size: 1.25rem; font-weight: bold; }
+    .word-dialog .quick-context { margin: .8rem 0; padding: .5rem .75rem; border-inline-start: 2px solid #9676b1; color: #d6c9df; font-family: serif; overflow-wrap: anywhere; }
+    .word-dialog .quick-context mark { background: transparent; color: #f4d0ff; text-decoration: underline; }
+    .word-dialog .quick-info { display: block; margin-block: .45rem; font-size: .75rem; color: #c3b4d0; }
+    .word-dialog input { box-sizing: border-box; width: 100%; font: inherit; font-size: 1rem; padding: .55rem .7rem; background: #0e0b13; border: 1px solid #766582; border-radius: .5rem; }
+    .word-dialog button { min-height: 44px; border-radius: .55rem; border: 1px solid #675472; padding: .45rem .75rem; }
+    .word-dialog .quick-actions { margin-top: .85rem; }
+    .word-dialog .quick-actions button { flex: 1; padding-inline: .4rem; background: #30223e; }
+    .word-dialog button[aria-pressed="true"] { background: #503161; border-color: #d899ff; }
+    .word-dialog button:disabled { opacity: .55; }
+    .word-dialog :focus-visible { outline: 2px solid #d4a7f0; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .animate-reiatsu, .animate-pulse { animation: none !important; } }
 
     /* Custom subtle scrollbar */
     ::-webkit-scrollbar {
@@ -141,10 +137,10 @@
         <div class="w-2.5 h-8 rounded-full bg-gradient-to-b from-reiatsuLight via-reiatsu to-purple-950 shadow-[0_0_12px_rgba(124,77,255,0.65)]"></div>
         <div>
           <h1 class="font-serif text-lg sm:text-xl font-bold tracking-widest text-ink">
-            破道の九十『黒棺』詠唱ジェネレーター
+            破道の九十『黒棺』
           </h1>
           <p class="text-xs text-inkMuted tracking-wider">
-            AI不要・語彙辞書＆部分ロック対応 詠唱構築ツール
+            詠唱ジェネレーター ／ 10の言葉で組み上げる
           </p>
         </div>
       </div>
@@ -162,22 +158,22 @@
       <section class="lg:col-span-6 xl:col-span-6 lg:sticky lg:top-24 flex flex-col gap-5">
         <!-- Preview Header Controls -->
         <div class="flex items-center justify-between">
-          <span class="text-xs uppercase tracking-widest text-inkMuted font-medium flex items-center gap-2">
+          <div><span class="text-xs uppercase tracking-widest text-inkMuted font-medium flex items-center gap-2">
             <span class="w-1.5 h-1.5 rounded-full bg-reiatsuLight animate-pulse"></span>
             詠唱プレビュー
-          </span>
+          </span><p class="stage-tip">点線の語を選んで編集・固定</p></div>
 
           <!-- Writing Mode Toggle -->
-          <div class="inline-flex rounded-lg bg-panel border border-borderSubtle p-1" role="group" aria-label="組版切り替え">
+          <div class="inline-flex shrink-0 whitespace-nowrap rounded-lg bg-panel border border-borderSubtle p-1" role="group" aria-label="組版切り替え">
             <button
-              id="btnModeVertical"
+              id="btnModeVertical" aria-pressed="true"
               type="button"
               class="px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 bg-reiatsu/25 text-reiatsuLight border border-reiatsu/40"
             >
               縦書き
             </button>
             <button
-              id="btnModeHorizontal"
+              id="btnModeHorizontal" aria-pressed="false"
               type="button"
               class="px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 text-inkMuted hover:text-ink border border-transparent"
             >
@@ -334,6 +330,21 @@
     </div>
   </main>
 
+  <dialog id="wordDialog" class="word-dialog" aria-labelledby="quickTitle">
+    <header>
+      <div><p class="quick-kicker">黒棺 ／ 語の手入れ</p><h2 id="quickTitle"></h2></div>
+      <button type="button" id="quickClose" autofocus>詠唱に戻る</button>
+    </header>
+    <p id="quickContext" class="quick-context"></p>
+    <label for="quickInput" class="quick-info">この語を書き換える</label>
+    <input id="quickInput" type="text" autocomplete="off">
+    <p id="quickInfo" class="quick-info"></p>
+    <div class="quick-actions">
+      <button id="quickRoll" type="button">この語を引く</button>
+      <button id="quickLock" type="button" aria-pressed="false">この語を固定</button>
+    </div>
+  </dialog>
+
   <!-- Toast Notification -->
   <div
     id="toast"
@@ -347,8 +358,8 @@
 
   <!-- 語彙を更新したら data.js のクエリ版数を上げること（ブラウザキャッシュ対策） -->
   <script src="data.js?v=10"></script>
-  <script src="chant-engine/engine.js?v=3"></script>
-  <script src="chant-engine/adapters/kurohitsugi.js?v=3"></script>
+  <script src="chant-engine/engine.js?v=4"></script>
+  <script src="chant-engine/adapters/kurohitsugi.js?v=4"></script>
   <script>
     /**
      * ============================================================================
@@ -422,15 +433,16 @@
     // Render Functions
     function renderPreview(animate = false) {
       const s = words().map((v) => escapeHtml(String(v).trim() || '　'));
-      const tok = (val) => `<span class="slot-token">${val}</span>`;
+      const lk = locks();
+      const tok = (i) => `<button type="button" class="slot-token" data-slot="${i}" data-locked="${lk[i]}" aria-haspopup="dialog" aria-label="${SLOT_META[i].num} ${SLOT_META[i].label}：${s[i]}（${lk[i] ? '固定中、' : ''}編集）">${s[i]}</button>`;
 
       const html = `
-        <p>滲み出す${tok(s[0])}の紋章　不遜なる${tok(s[1])}の器</p>
-        <p>湧き上がり・否定し・痺れ・瞬き・${tok(s[2])}を妨げる</p>
-        <p>爬行する${tok(s[3])}の王女　絶えず${tok(s[4])}する${tok(s[5])}の人形</p>
-        <p>${tok(s[6])}せよ　${tok(s[7])}せよ</p>
-        <p>地に満ち　己の${tok(s[8])}を知れ</p>
-        <p class="mt-4 sm:mt-6 font-bold text-lg sm:text-xl tracking-widest text-white">破道の九十『${tok(s[9])}』</p>
+        <p>滲み出す${tok(0)}の紋章　不遜なる${tok(1)}の器</p>
+        <p>湧き上がり・否定し・痺れ・瞬き・${tok(2)}を妨げる</p>
+        <p>爬行する${tok(3)}の王女　絶えず${tok(4)}する${tok(5)}の人形</p>
+        <p>${tok(6)}せよ　${tok(7)}せよ</p>
+        <p>地に満ち　己の${tok(8)}を知れ</p>
+        <p class="mt-4 sm:mt-6 font-bold text-lg sm:text-xl tracking-widest text-white">破道の九十『${tok(9)}』</p>
       `;
 
       previewTextContainer.innerHTML = html;
@@ -500,6 +512,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = pack.name;
+        btn.setAttribute('aria-pressed', String(isActive));
         btn.className = isActive
           ? 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 bg-reiatsu/25 text-reiatsuLight border border-reiatsu/60 shadow-[0_0_12px_rgba(124,77,255,0.2)]'
           : 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 bg-obsidian/60 text-inkMuted hover:text-ink border border-borderSubtle hover:border-inkMuted/40';
@@ -508,6 +521,7 @@
           engine.setPack(key); // 固定枠は保ち、未固定枠を引き直す（エンジンの reroll 方式）
           activeThemeBadge.textContent = pack.name;
           renderThemePills();
+          themePillsContainer.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
           updateMarkovUI();
           renderSlots();
           renderPreview(true);
@@ -562,11 +576,7 @@
         input.value = current[idx];
         input.setAttribute('aria-label', `${meta.num} ${meta.label}`);
         input.className = 'flex-1 min-w-0 bg-panel border border-borderSubtle focus:border-reiatsuLight focus:outline-none rounded-lg px-3 py-2 text-sm font-serif text-ink placeholder-inkMuted/40 transition-colors';
-        input.addEventListener('focus', () => engine.pushHistory());
-        input.addEventListener('input', (e) => {
-          engine.setOverride(idx, e.target.value); // 手動編集は固定にしない（従来挙動）
-          renderPreview(false);
-        });
+        bindWordInput(input, () => idx, () => renderPreview(false));
 
         const rerollBtn = document.createElement('button');
         rerollBtn.type = 'button';
@@ -590,15 +600,18 @@
         lockBtn.type = 'button';
         lockBtn.title = isLocked ? 'ロック解除' : 'このスロットをロック';
         lockBtn.setAttribute('aria-label', `${meta.label}のロック切替`);
+        lockBtn.setAttribute('aria-pressed', String(isLocked));
+        lockBtn.dataset.lockSlot = idx;
         lockBtn.textContent = isLocked ? '🔒' : '🔓';
         lockBtn.className = isLocked
           ? 'w-10 h-10 shrink-0 flex items-center justify-center rounded-lg bg-reiatsu/30 border border-reiatsu/60 text-base transition-all active:scale-95'
           : 'w-10 h-10 shrink-0 flex items-center justify-center rounded-lg bg-panel hover:bg-panelHover border border-borderSubtle hover:border-inkMuted/40 text-base opacity-70 hover:opacity-100 transition-all active:scale-95';
 
         lockBtn.addEventListener('click', () => {
-          engine.setLock(idx, !locks()[idx]);
+          engine.toggleLock(idx);
           renderSlots();
-          updateLockCount();
+          renderPreview(false);
+          slotsContainer.querySelector(`[data-lock-slot="${idx}"]`).focus({ preventScroll: true });
         });
 
         controlCol.appendChild(input);
@@ -612,6 +625,76 @@
 
       updateLockCount();
     }
+
+    // One focus session = one undo entry, but simply focusing or moving through fields is not an edit.
+    function bindWordInput(input, slot, changed) {
+      let beganEdit = false;
+      input.addEventListener('focus', () => { beganEdit = false; });
+      input.addEventListener('input', () => {
+        const i = slot();
+        if (i == null || words()[i] === input.value) return;
+        if (!beganEdit) { engine.pushHistory(); beganEdit = true; }
+        engine.setOverride(i, input.value);
+        changed();
+      });
+    }
+
+    const wordDialog = document.getElementById('wordDialog');
+    const quick = Object.fromEntries(['Title','Close','Context','Input','Info','Roll','Lock'].map(
+      key => [key.toLowerCase(), document.getElementById('quick' + key)]
+    ));
+    let activeSlot = null;
+    function updateQuickEditor() {
+      const i = activeSlot;
+      const meta = SLOT_META[i];
+      const token = previewTextContainer.querySelector(`[data-slot="${i}"]`);
+      const locked = engine.isLocked(i);
+      quick.title.textContent = meta.num + ' ' + meta.label;
+      quick.input.setAttribute('aria-label', meta.label + 'を書き換える');
+      if (quick.input.value !== words()[i]) quick.input.value = words()[i];
+      // The preview is the source for surrounding prose; never parse or inject a user's words as markup.
+      quick.context.replaceChildren(...Array.from(token.parentElement.childNodes, node => {
+        if (node !== token) return document.createTextNode(node.textContent);
+        const mark = document.createElement('mark');
+        mark.textContent = node.textContent;
+        return mark;
+      }));
+      const origin = engine.originOf(i);
+      quick.info.textContent = [meta.hint, engine.getState().overrides[i] !== undefined ? '手入力の語' : '抽選元：' + shortThemeName(origin),
+        locked ? '固定中：次の詠唱にも残ります' : '未固定：次の詠唱で引き直します'].join(' ／ ');
+      quick.roll.disabled = locked;
+      quick.lock.setAttribute('aria-pressed', String(locked));
+      quick.lock.textContent = locked ? '固定を外す' : '固定する';
+    }
+    previewTextContainer.addEventListener('click', (event) => {
+      const token = event.target.closest('button[data-slot]');
+      if (!token) return;
+      activeSlot = Number(token.dataset.slot);
+      updateQuickEditor();
+      wordDialog.showModal();
+    });
+    bindWordInput(quick.input, () => activeSlot, () => {
+      slotsContainer.querySelectorAll('input')[activeSlot].value = words()[activeSlot];
+      renderPreview(false);
+      updateQuickEditor();
+    });
+    function refreshEditedWord() {
+      renderSlots();
+      renderPreview(false);
+      updateQuickEditor();
+    }
+    quick.roll.addEventListener('click', () => {
+      if (engine.rollUnit(activeSlot)) refreshEditedWord();
+    });
+    quick.lock.addEventListener('click', () => {
+      engine.toggleLock(activeSlot);
+      refreshEditedWord();
+    });
+    quick.close.addEventListener('click', () => wordDialog.close());
+    wordDialog.addEventListener('close', () => {
+      previewTextContainer.querySelector(`[data-slot="${activeSlot}"]`)?.focus({ preventScroll: true });
+      activeSlot = null;
+    });
 
     // Core Actions
     function spinUnlockedSlots() {
@@ -628,6 +711,7 @@
       engine.unlockAll();
       renderSlots();
       if (hadLock) {
+        renderPreview(false);
         showToast('すべてのロックを解除しました');
       }
     }
@@ -647,6 +731,8 @@
 
     function setWritingMode(mode) {
       writingMode = mode;
+      btnModeVertical.setAttribute('aria-pressed', String(mode === 'vertical'));
+      btnModeHorizontal.setAttribute('aria-pressed', String(mode === 'horizontal'));
       if (mode === 'vertical') {
         btnModeVertical.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 bg-reiatsu/25 text-reiatsuLight border border-reiatsu/40';
         btnModeHorizontal.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 text-inkMuted hover:text-ink border border-transparent';
@@ -684,26 +770,50 @@
       showToast(ok ? 'ハッシュタグ付きでコピーしました' : 'コピーに失敗しました');
     }
 
-    // 共有URLは従来形式（#t=テーマ&w=語|語|…）を維持する
+    // Sharing a downloaded copy must never leak the sender’s local file path.
     function buildShareUrl() {
-      const w = words().map((x) => encodeURIComponent(x)).join('|');
-      return `${location.origin}${location.pathname}#t=${packId()}&w=${w}`;
+      const base = location.protocol === 'file:' ? 'https://ypsilonmeister.github.io/kurohitsugi-generator/' : location.href;
+      const url = new URL(base);
+      url.hash = new URLSearchParams({
+        s: engine.encodeSnapshot(),
+        mode: writingMode === 'vertical' ? 'v' : 'h',
+        markov: engineConfig.markov ? '1' : '0',
+        chaos: engineConfig.chaos,
+      }).toString();
+      return url.href;
     }
 
     async function shareUrl() {
-      const ok = await copyTextToClipboard(buildShareUrl());
-      showToast(ok ? '共有URLをコピーしました' : 'コピーに失敗しました');
+      let url;
+      try { url = buildShareUrl(); } catch (e) {
+        showToast('詠唱をURLに収められません。テキストをコピーしてください');
+        return;
+      }
+      const ok = await copyTextToClipboard(url);
+      showToast(ok ? '固定・編集を含む共有URLをコピーしました' : 'コピーに失敗しました');
     }
 
     function applySharedState() {
-      const m = location.hash.match(/#t=([a-z]+)&w=(.+)$/);
-      if (!m || !THEME_PACKS[m[1]]) return;
-      const w = m[2].split(/%7C|\|/i).map((x) => {
-        try { return decodeURIComponent(x); } catch (e) { return x; }
-      });
-      if (w.length !== 10 || w.some((x) => !x)) return;
-      engine.setSlotValues(m[1], w);
-      activeThemeBadge.textContent = THEME_PACKS[m[1]].name;
+      const params = new URLSearchParams(location.hash.slice(1));
+      if (params.has('s')) {
+        if (!engine.decodeShare(params.get('s'))) return false;
+        const markov = params.get('markov'), chaos = params.get('chaos');
+        if (markov === '1' || markov === '0') engine.setOption('markov', markov === '1');
+        if (chaos != null && /^(?:[0-9]|[1-9][0-9]|100)$/.test(chaos)) engine.setOption('chaos', Number(chaos));
+        if (['h','v'].includes(params.get('mode'))) setWritingMode(params.get('mode') === 'h' ? 'horizontal' : 'vertical');
+      } else {
+        // Old #t=...&w=... links separated encoded words with literal pipes. Some clients
+        // encoded all delimiters; prefer the unambiguous original form when it is present.
+        const old = location.hash.match(/^#t=([a-z]+)&w=(.*)$/);
+        if (!old || !Object.hasOwn(THEME_PACKS, old[1])) return false;
+        const fields = old[2].includes('|') ? old[2].split('|') : old[2].split(/%7c/i);
+        if (fields.length !== SLOT_META.length) return false;
+        let values;
+        try { values = fields.map(decodeURIComponent); } catch { return false; }
+        if (!engine.setSlotValues(old[1], values)) return false;
+      }
+      activeThemeBadge.textContent = THEME_PACKS[packId()].name;
+      return true;
     }
 
     /**
@@ -866,7 +976,11 @@
     });
 
     window.addEventListener('hashchange', () => {
-      applySharedState();
+      if (!applySharedState()) {
+        if (location.hash) showToast('共有URLを読み込めません。今の詠唱はそのままです');
+        return;
+      }
+      if (wordDialog.open) wordDialog.close();
       renderThemePills();
       updateMarkovUI();
       renderSlots();
@@ -874,7 +988,7 @@
     });
 
     // Initial Render
-    applySharedState();
+    if (location.hash && !applySharedState()) showToast('共有URLを読み込めないため、初期詠唱を表示します');
     renderThemePills();
     updateMarkovUI();
     renderSlots();
